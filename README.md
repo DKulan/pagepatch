@@ -6,7 +6,7 @@ It is intentionally **not** a hosted CMS or arbitrary page builder. The applicat
 
 ## Current status
 
-The repository contains the completed feasibility, published-content, authorization, drafting, validation, and exact-preview foundations (Steps 1–5):
+The repository contains the completed feasibility, content, authorization, drafting, validation, preview, publication, audit, and restore foundations (Steps 1–6):
 
 - Next.js 16.3.3, React 19.2.8, TypeScript, Tailwind CSS, Supabase, Vitest, and Playwright
 - A polished database-backed homepage, pricing page, and FAQ rendered through shared typed regions
@@ -18,6 +18,8 @@ The repository contains the completed feasibility, published-content, authorizat
 - Same-origin/content-type guards and server reauthorization for WebMCP endpoints
 - A server-gated author tool bridge whose retained calls fail after logout
 - A feature-detected development-only WebMCP probe with registration cleanup via `AbortSignal`
+- Visible website-only approve/reject controls with atomic publication and immutable receipts
+- Immutable author audit history and restore-as-a-new-validated-changeset
 - A recorded ChatGPT attachment result and the selected same-site upload fallback
 
 The feasibility probe is confined to `/dev/webmcp` in development. Signed-out and `visitor` sessions register no author tools. A verified author receives five operational site tools:
@@ -136,11 +138,17 @@ Protected annual/existing-customer regions reject editing, stale revision IDs re
 
 Invalid drafts remain editable and return compact actionable issues. Valid drafts transition to `ready`, lock further edits, and receive a deterministic SHA-256 manifest. Row-locking edit/validation transactions prevent a ready manifest from racing an in-flight edit. If live content changes afterward, validation atomically demotes the stale draft and reports the item version; an explicit three-way rebase preserves non-conflicting live and draft fields and requires the agent to resolve same-field conflicts.
 
-`create_preview` returns an authenticated `/preview/<changeset-id>` URL only for an owned `ready` changeset. The review workspace provides page and desktop/mobile controls, structured before/after diffs, and iframes that render the draft overlay through the exact same `HomePageView`, `PricingPageView`, `FaqPageView`, `ContentRegion`, header, footer, CSS, and responsive breakpoints as the live site. Every preview and iframe request rechecks session, ownership, state, and current base revisions. Approval remains intentionally absent until Step 6.
+`create_preview` returns an authenticated `/preview/<changeset-id>` URL only for an owned `ready` changeset. The review workspace provides page and desktop/mobile controls, structured before/after diffs, and iframes that render the draft overlay through the exact same `HomePageView`, `PricingPageView`, `FaqPageView`, `ContentRegion`, header, footer, CSS, and responsive breakpoints as the live site. Every preview and iframe request rechecks session, ownership, state, and current base revisions.
+
+## Human publication, audit, and restore
+
+Approve and Reject are visible website controls, never WebMCP tools. The publication transaction locks the changeset and every affected region, rechecks role, ownership, state, draft version, validation manifest, and base pointers, inserts immutable revisions, advances every pointer, and writes the audit receipt together. Any conflict rolls back the entire operation. Rejection advances no content pointer and leaves a read-only receipt.
+
+Published and rejected preview URLs become decision receipts with their structured before/after diff. Audit events reject update/delete attempts. A published changeset offers **Prepare restore draft**: this creates a new changeset from the source publication's prior immutable revisions, validates it, and requires another exact preview and human approval. Restore therefore adds history instead of rewriting it.
 
 ## Published content seam
 
-Public pages use a cookie-free Supabase client and fresh server rendering. `src/lib/content/repository.ts` reads the RLS-protected `published_content` view; `src/lib/content/map-published-content.ts` rejects malformed JSON; `src/lib/content/resolve-content.ts` creates the source seam that authenticated previews will extend later. Rendering never accepts HTML.
+Public pages use a cookie-free Supabase client and fresh server rendering. `src/lib/content/repository.ts` reads the RLS-protected `published_content` view; `src/lib/content/map-published-content.ts` rejects malformed JSON; `src/lib/content/resolve-content.ts` selects published or authenticated changeset-overlay sources. Rendering never accepts HTML.
 
 The anonymous role may select published pages, regions, assets, and only each region's current revision. It receives no insert/update/delete policy. A database trigger rejects updates or deletes to revision history even for the administrative integration-test client.
 

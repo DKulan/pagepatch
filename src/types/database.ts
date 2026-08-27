@@ -51,6 +51,41 @@ export type Database = {
         }
         Relationships: []
       }
+      audit_events: {
+        Row: {
+          actor_id: string
+          changeset_id: string
+          created_at: string
+          event_type: string
+          id: string
+          metadata: Json
+        }
+        Insert: {
+          actor_id: string
+          changeset_id: string
+          created_at?: string
+          event_type: string
+          id?: string
+          metadata?: Json
+        }
+        Update: {
+          actor_id?: string
+          changeset_id?: string
+          created_at?: string
+          event_type?: string
+          id?: string
+          metadata?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_events_changeset_id_fkey"
+            columns: ["changeset_id"]
+            isOneToOne: false
+            referencedRelation: "changesets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       changeset_items: {
         Row: {
           base_revision_id: string
@@ -59,6 +94,7 @@ export type Database = {
           id: string
           item_version: number
           proposed_data: Json
+          published_revision_id: string | null
           region_id: string
           updated_at: string
         }
@@ -69,6 +105,7 @@ export type Database = {
           id?: string
           item_version?: number
           proposed_data: Json
+          published_revision_id?: string | null
           region_id: string
           updated_at?: string
         }
@@ -79,6 +116,7 @@ export type Database = {
           id?: string
           item_version?: number
           proposed_data?: Json
+          published_revision_id?: string | null
           region_id?: string
           updated_at?: string
         }
@@ -96,6 +134,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "changesets"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "changeset_items_published_revision_id_fkey"
+            columns: ["published_revision_id"]
+            isOneToOne: false
+            referencedRelation: "content_revisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "changeset_items_published_revision_id_fkey"
+            columns: ["published_revision_id"]
+            isOneToOne: false
+            referencedRelation: "published_content"
+            referencedColumns: ["revision_id"]
           },
           {
             foreignKeyName: "changeset_items_region_id_fkey"
@@ -121,6 +173,7 @@ export type Database = {
           owner_id: string
           published_at: string | null
           rejected_at: string | null
+          restores_changeset_id: string | null
           status: Database["public"]["Enums"]["changeset_status"]
           summary: string
           title: string
@@ -135,6 +188,7 @@ export type Database = {
           owner_id: string
           published_at?: string | null
           rejected_at?: string | null
+          restores_changeset_id?: string | null
           status?: Database["public"]["Enums"]["changeset_status"]
           summary?: string
           title: string
@@ -149,6 +203,7 @@ export type Database = {
           owner_id?: string
           published_at?: string | null
           rejected_at?: string | null
+          restores_changeset_id?: string | null
           status?: Database["public"]["Enums"]["changeset_status"]
           summary?: string
           title?: string
@@ -156,7 +211,15 @@ export type Database = {
           validated_at?: string | null
           validation_result?: Json | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "changesets_restores_changeset_id_fkey"
+            columns: ["restores_changeset_id"]
+            isOneToOne: false
+            referencedRelation: "changesets"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       content_regions: {
         Row: {
@@ -365,6 +428,38 @@ export type Database = {
       }
     }
     Functions: {
+      create_restore_changeset: {
+        Args: { p_owner_id: string; p_source_changeset_id: string }
+        Returns: {
+          changeset_id: string
+          draft_version: number
+          status: Database["public"]["Enums"]["changeset_status"]
+        }[]
+      }
+      publish_changeset: {
+        Args: {
+          p_changeset_id: string
+          p_expected_draft_version: number
+          p_manifest_hash: string
+          p_owner_id: string
+        }
+        Returns: {
+          published_at: string
+          revision_count: number
+          status: Database["public"]["Enums"]["changeset_status"]
+        }[]
+      }
+      reject_changeset: {
+        Args: {
+          p_changeset_id: string
+          p_expected_draft_version: number
+          p_owner_id: string
+        }
+        Returns: {
+          rejected_at: string
+          status: Database["public"]["Enums"]["changeset_status"]
+        }[]
+      }
       reopen_stale_changeset: {
         Args: {
           p_changeset_id: string

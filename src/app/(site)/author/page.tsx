@@ -3,8 +3,10 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { logoutAction } from "@/app/login/actions";
+import { RestoreButton } from "@/components/author/RestoreButton";
 import { AuthorizationError } from "@/lib/auth/authorization-error";
 import { requireAuthor } from "@/lib/auth/viewer";
+import { listAuthorAuditEvents } from "@/lib/changesets/publication";
 import { listAuthorChangesets } from "@/lib/changesets/service";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +32,10 @@ export default async function AuthorPage() {
     throw error;
   }
 
-  const changesets = await listAuthorChangesets(author.id);
+  const [changesets, auditEvents] = await Promise.all([
+    listAuthorChangesets(author.id),
+    listAuthorAuditEvents(author.id),
+  ]);
 
   return (
     <main className="min-h-screen bg-[#07110d] px-6 pt-40 pb-24 text-white sm:px-10 sm:pt-48 lg:px-16">
@@ -110,7 +115,15 @@ export default async function AuthorPage() {
                       <h3 className="text-xl font-semibold tracking-[-0.025em]">
                         {changeset.title}
                       </h3>
-                      <span className="rounded-full bg-amber-300/10 px-2.5 py-1 font-mono text-[10px] tracking-[0.14em] text-amber-200 uppercase">
+                      <span
+                        className={`rounded-full px-2.5 py-1 font-mono text-[10px] tracking-[0.14em] uppercase ${
+                          changeset.status === "published"
+                            ? "bg-emerald-300/10 text-emerald-200"
+                            : changeset.status === "rejected"
+                              ? "bg-rose-300/10 text-rose-200"
+                              : "bg-amber-300/10 text-amber-200"
+                        }`}
+                      >
                         {changeset.status}
                       </span>
                     </div>
@@ -134,11 +147,69 @@ export default async function AuthorPage() {
                       >
                         Open exact preview →
                       </Link>
+                    ) : changeset.status === "published" ? (
+                      <>
+                        <Link
+                          className="mt-3 inline-flex rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-white"
+                          href={`/preview/${changeset.id}`}
+                        >
+                          View receipt →
+                        </Link>
+                        <RestoreButton changesetId={changeset.id} />
+                      </>
+                    ) : changeset.status === "rejected" ? (
+                      <Link
+                        className="mt-3 inline-flex rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-white"
+                        href={`/preview/${changeset.id}`}
+                      >
+                        View rejection receipt →
+                      </Link>
                     ) : null}
                   </div>
                 </article>
               ))}
             </div>
+          )}
+        </section>
+
+        <section aria-labelledby="audit-heading" className="mt-12 border-t border-white/10 pt-10">
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <p className="font-mono text-xs tracking-[0.18em] text-violet-300 uppercase">
+                Immutable history
+              </p>
+              <h2 className="mt-3 text-2xl font-semibold" id="audit-heading">
+                Audit events
+              </h2>
+            </div>
+            <span className="text-xs text-slate-500">{auditEvents.length} recorded</span>
+          </div>
+
+          {auditEvents.length === 0 ? (
+            <p className="mt-5 rounded-2xl border border-dashed border-white/10 p-6 text-sm text-slate-500">
+              Publication, rejection, and restore events appear here.
+            </p>
+          ) : (
+            <ol className="mt-5 divide-y divide-white/10 border-y border-white/10">
+              {auditEvents.map((event) => (
+                <li className="grid gap-2 py-4 sm:grid-cols-[1fr_auto] sm:items-center" key={event.id}>
+                  <div>
+                    <p className="text-sm font-medium text-white">
+                      {event.event_type.replaceAll(".", " · ").replaceAll("_", " ")}
+                    </p>
+                    <p className="mt-1 font-mono text-[10px] text-slate-600">
+                      changeset {event.changeset_id.slice(0, 8)}
+                    </p>
+                  </div>
+                  <time className="text-xs text-slate-500" dateTime={event.created_at}>
+                    {new Intl.DateTimeFormat("en", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    }).format(new Date(event.created_at))}
+                  </time>
+                </li>
+              ))}
+            </ol>
           )}
         </section>
       </div>

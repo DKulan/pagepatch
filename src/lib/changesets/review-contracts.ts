@@ -20,9 +20,13 @@ export type ChangesetReview = {
   id: string;
   title: string;
   summary: string;
-  status: "ready";
+  status: "ready" | "published" | "rejected";
+  draftVersion: number;
   validatedAt: string | null;
   updatedAt: string;
+  publishedAt: string | null;
+  rejectedAt: string | null;
+  restoresChangesetId: string | null;
   validation: {
     valid: true;
     checked_at: string;
@@ -30,7 +34,7 @@ export type ChangesetReview = {
     manifest_hash: string;
     issues: unknown[];
     [key: string]: unknown;
-  };
+  } | null;
   pages: PageSlug[];
   diffs: RegionDiff[];
 };

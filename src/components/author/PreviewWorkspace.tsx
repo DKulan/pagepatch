@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
+import { DecisionControls } from "@/components/author/DecisionControls";
 import type {
   ChangesetReview,
   FieldDiff,
@@ -61,6 +62,12 @@ export function PreviewWorkspace({ review }: { review: ChangesetReview }) {
     () => review.diffs.filter((diff) => diff.page === selectedPage),
     [review.diffs, selectedPage],
   );
+  const statusLabel =
+    review.status === "ready"
+      ? "Validated draft"
+      : review.status === "published"
+        ? "Published receipt"
+        : "Rejected receipt";
 
   return (
     <main className="min-h-screen bg-[#eef2ef] text-slate-950">
@@ -75,7 +82,7 @@ export function PreviewWorkspace({ review }: { review: ChangesetReview }) {
                 ← Author workspace
               </Link>
               <span className="rounded-full bg-emerald-300/10 px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] text-emerald-300 uppercase">
-                Validated draft
+                {statusLabel}
               </span>
             </div>
             <h1 className="mt-5 text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">
@@ -90,17 +97,29 @@ export function PreviewWorkspace({ review }: { review: ChangesetReview }) {
           <dl className="grid grid-cols-2 gap-x-8 gap-y-2 text-xs lg:text-right">
             <div>
               <dt className="font-mono tracking-[0.12em] text-slate-500 uppercase">Regions</dt>
-              <dd className="mt-1 text-white">{review.validation.changed_region_count}</dd>
+              <dd className="mt-1 text-white">
+                {review.validation?.changed_region_count ?? review.diffs.length}
+              </dd>
             </div>
             <div>
               <dt className="font-mono tracking-[0.12em] text-slate-500 uppercase">Manifest</dt>
               <dd className="mt-1 font-mono text-emerald-300">
-                {review.validation.manifest_hash.slice(0, 12)}…
+                {review.validation
+                  ? `${review.validation.manifest_hash.slice(0, 12)}…`
+                  : "Not validated"}
               </dd>
             </div>
           </dl>
         </div>
       </header>
+
+      {review.status === "ready" && review.validation ? (
+        <DecisionControls
+          changesetId={review.id}
+          expectedDraftVersion={review.draftVersion}
+          manifestHash={review.validation.manifest_hash}
+        />
+      ) : null}
 
       <div className="mx-auto max-w-[1500px] px-4 py-6 sm:px-8 sm:py-8">
         <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
@@ -122,45 +141,69 @@ export function PreviewWorkspace({ review }: { review: ChangesetReview }) {
               </button>
             ))}
           </div>
-          <div className="flex gap-1 rounded-xl bg-slate-100 p-1" aria-label="Preview device">
-            {(["desktop", "mobile"] as const).map((option) => (
-              <button
-                aria-pressed={device === option}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold capitalize focus-visible:outline-2 focus-visible:outline-emerald-700 ${
-                  device === option ? "bg-white text-slate-950 shadow-sm" : "text-slate-500"
-                }`}
-                key={option}
-                onClick={() => setDevice(option)}
-                type="button"
-              >
-                {option}
-              </button>
-            ))}
-          </div>
+          {review.status === "ready" ? (
+            <div className="flex gap-1 rounded-xl bg-slate-100 p-1" aria-label="Preview device">
+              {(["desktop", "mobile"] as const).map((option) => (
+                <button
+                  aria-pressed={device === option}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold capitalize focus-visible:outline-2 focus-visible:outline-emerald-700 ${
+                    device === option ? "bg-white text-slate-950 shadow-sm" : "text-slate-500"
+                  }`}
+                  key={option}
+                  onClick={() => setDevice(option)}
+                  type="button"
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
 
-        <section aria-label={`${displayPage(selectedPage)} ${device} exact preview`} className="mt-6">
-          <div
-            className="mx-auto max-w-full overflow-hidden rounded-[1.75rem] border border-slate-300 bg-white shadow-[0_30px_90px_rgba(15,23,42,0.16)]"
-            style={{ width: device === "mobile" ? 390 : "100%" }}
-          >
-            <div className="flex h-9 items-center gap-2 border-b border-slate-200 bg-slate-100 px-4">
-              <span className="size-2.5 rounded-full bg-rose-300" />
-              <span className="size-2.5 rounded-full bg-amber-300" />
-              <span className="size-2.5 rounded-full bg-emerald-300" />
-              <span className="ml-2 truncate font-mono text-[10px] text-slate-400">
-                Private preview · {displayPage(selectedPage)}
-              </span>
+        {review.status === "ready" ? (
+          <section aria-label={`${displayPage(selectedPage)} ${device} exact preview`} className="mt-6">
+            <div
+              className="mx-auto max-w-full overflow-hidden rounded-[1.75rem] border border-slate-300 bg-white shadow-[0_30px_90px_rgba(15,23,42,0.16)]"
+              style={{ width: device === "mobile" ? 390 : "100%" }}
+            >
+              <div className="flex h-9 items-center gap-2 border-b border-slate-200 bg-slate-100 px-4">
+                <span className="size-2.5 rounded-full bg-rose-300" />
+                <span className="size-2.5 rounded-full bg-amber-300" />
+                <span className="size-2.5 rounded-full bg-emerald-300" />
+                <span className="ml-2 truncate font-mono text-[10px] text-slate-400">
+                  Private preview · {displayPage(selectedPage)}
+                </span>
+              </div>
+              <iframe
+                className="h-[760px] w-full bg-white"
+                key={`${selectedPage}-${device}`}
+                sandbox="allow-same-origin allow-scripts"
+                src={`/preview/${review.id}/render/${selectedPage}`}
+                title={`${displayPage(selectedPage)} ${device} exact preview`}
+              />
             </div>
-            <iframe
-              className="h-[760px] w-full bg-white"
-              key={`${selectedPage}-${device}`}
-              sandbox="allow-same-origin allow-scripts"
-              src={`/preview/${review.id}/render/${selectedPage}`}
-              title={`${displayPage(selectedPage)} ${device} exact preview`}
-            />
-          </div>
-        </section>
+          </section>
+        ) : (
+          <section className={`mt-6 rounded-3xl border p-7 ${
+            review.status === "published"
+              ? "border-emerald-200 bg-emerald-50"
+              : "border-rose-200 bg-rose-50"
+          }`}>
+            <p className="font-mono text-[10px] tracking-[0.16em] text-slate-500 uppercase">
+              Immutable decision receipt
+            </p>
+            <h2 className="mt-3 text-2xl font-semibold">
+              {review.status === "published"
+                ? "Published atomically"
+                : "Rejected without changing live content"}
+            </h2>
+            <p className="mt-2 max-w-3xl leading-7 text-slate-600">
+              {review.status === "published"
+                ? "Every validated region advanced together. The structured diff below remains as the publication record."
+                : "No published revision pointer moved. The rejected proposal remains visible below for audit context."}
+            </p>
+          </section>
+        )}
 
         <section aria-labelledby="diff-heading" className="mt-8 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
           <div className="flex items-center justify-between gap-4">

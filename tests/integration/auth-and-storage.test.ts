@@ -103,6 +103,18 @@ describe("application roles", () => {
     expect(result.error).not.toBeNull();
   });
 
+  it("does not expose publication RPCs to authenticated browser clients", async () => {
+    const result = await author.rpc("publish_changeset", {
+      p_changeset_id: "00000000-0000-4000-8000-000000000001",
+      p_owner_id: authorId,
+      p_expected_draft_version: 0,
+      p_manifest_hash: "a".repeat(64),
+    });
+
+    expect(result.error).not.toBeNull();
+    expect(result.error?.message.toLowerCase()).toContain("permission");
+  });
+
   it("limits persisted draft reads to the owning author", async () => {
     const created = await admin
       .from("changesets")

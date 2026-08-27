@@ -40,6 +40,39 @@ async function login(page: Page, email: string, password: string) {
   await page.getByRole("button", { name: "Continue as author" }).click();
 }
 
+async function expectDecisionDenials(
+  page: Page,
+  expectedStatus: number,
+  expectedCode: "UNAUTHENTICATED" | "FORBIDDEN",
+) {
+  const attempts = await page.evaluate(async () => {
+    const id = "00000000-0000-4000-8000-000000000001";
+    return Promise.all(
+      ["approve", "reject", "restore"].map(async (decision) => {
+        const response = await fetch(`/api/changesets/${id}/${decision}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(
+            decision === "approve"
+              ? { expected_draft_version: 0, manifest_hash: "a".repeat(64) }
+              : decision === "reject"
+                ? { expected_draft_version: 0 }
+                : {},
+          ),
+        });
+        return { decision, status: response.status, body: await response.json() };
+      }),
+    );
+  });
+
+  for (const attempt of attempts) {
+    expect(attempt).toMatchObject({
+      status: expectedStatus,
+      body: { error: { code: expectedCode } },
+    });
+  }
+}
+
 test("anonymous visitors have no author tools or private access", async ({
   page,
 }) => {
@@ -80,6 +113,7 @@ test("anonymous visitors have no author tools or private access", async ({
     status: 401,
     body: { error: { code: "UNAUTHENTICATED" } },
   });
+  await expectDecisionDenials(page, 401, "UNAUTHENTICATED");
 
   const asset = await page.request.get(
     "/api/assets/aa000000-0000-4000-8000-000000000001",
@@ -132,6 +166,7 @@ test("visitor sessions remain unable to discover or invoke author tools", async 
     status: 403,
     body: { error: { code: "FORBIDDEN" } },
   });
+  await expectDecisionDenials(page, 403, "FORBIDDEN");
 
   const asset = await page.request.get(
     "/api/assets/aa000000-0000-4000-8000-000000000001",

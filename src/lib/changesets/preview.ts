@@ -52,12 +52,12 @@ export async function createPreview(
   };
 }
 
-async function requireOwnedReadyChangeset(authorId: string, changesetId: string) {
+async function getOwnedChangeset(authorId: string, changesetId: string) {
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("changesets")
     .select(
-      "id, owner_id, title, summary, status, validation_result, validated_at, updated_at",
+      "id, owner_id, title, summary, status, draft_version, validation_result, validated_at, updated_at, published_at, rejected_at, restores_changeset_id",
     )
     .eq("id", changesetId)
     .eq("owner_id", authorId)
@@ -65,17 +65,17 @@ async function requireOwnedReadyChangeset(authorId: string, changesetId: string)
 
   if (error) internalFailure("Could not read changeset", error);
   if (!data) throw new WebMcpServiceError("NOT_FOUND", "Changeset not found");
-  if (data.status !== "ready") {
-    throw new WebMcpServiceError(
-      "INVALID_STATE",
-      "Only a validated ready changeset has an exact preview",
-    );
-  }
+  return { admin, changeset: data };
+}
 
+async function assertReadyBasesCurrent(
+  admin: ReturnType<typeof createAdminClient>,
+  changesetId: string,
+) {
   const { data: items, error: itemError } = await admin
     .from("changeset_items")
     .select("region_id, base_revision_id")
-    .eq("changeset_id", data.id);
+    .eq("changeset_id", changesetId);
   if (itemError) internalFailure("Could not verify preview revisions", itemError);
 
   const regionIds = (items ?? []).map((item) => item.region_id);
@@ -96,10 +96,21 @@ async function requireOwnedReadyChangeset(authorId: string, changesetId: string)
       );
     }
   }
+}
+
+async function requireOwnedReadyChangeset(authorId: string, changesetId: string) {
+  const { admin, changeset } = await getOwnedChangeset(authorId, changesetId);
+  if (changeset.status !== "ready") {
+    throw new WebMcpServiceError(
+      "INVALID_STATE",
+      "Only a validated ready changeset has an exact preview",
+    );
+  }
+  await assertReadyBasesCurrent(admin, changeset.id);
 
   return {
     admin,
-    changeset: { ...data, status: "ready" as const },
+    changeset: { ...changeset, status: "ready" as const },
   };
 }
 
@@ -107,10 +118,20 @@ export async function getChangesetReview(
   authorId: string,
   changesetId: string,
 ) {
-  const { admin, changeset } = await requireOwnedReadyChangeset(
-    authorId,
-    changesetId,
-  );
+  const { admin, changeset } = await getOwnedChangeset(authorId, changesetId);
+  if (
+    changeset.status !== "ready" &&
+    changeset.status !== "published" &&
+    changeset.status !== "rejected"
+  ) {
+    throw new WebMcpServiceError(
+      "INVALID_STATE",
+      "Changeset does not have a review or decision receipt",
+    );
+  }
+  if (changeset.status === "ready") {
+    await assertReadyBasesCurrent(admin, changeset.id);
+  }
   const { data: items, error: itemsError } = await admin
     .from("changeset_items")
     .select("region_id, base_revision_id, proposed_data, item_version")
@@ -120,24 +141,39 @@ export async function getChangesetReview(
   if (itemsError) internalFailure("Could not read preview items", itemsError);
   const regionIds = (items ?? []).map((item) => item.region_id);
   const { data: regions, error: regionsError } = await admin
-    .from("published_content")
-    .select(
-      "page_slug, region_id, region_key, kind, revision_id, data, region_sort_order",
-    )
-    .in("region_id", regionIds)
-    .order("page_slug")
-    .order("region_sort_order");
+    .from("content_regions")
+    .select("id, page_id, region_key, kind, sort_order")
+    .in("id", regionIds)
+    .order("sort_order");
 
   if (regionsError) internalFailure("Could not read preview regions", regionsError);
+  const pageIds = [...new Set((regions ?? []).map((region) => region.page_id))];
+  const { data: pages, error: pagesError } = await admin
+    .from("pages")
+    .select("id, slug")
+    .in("id", pageIds);
+  if (pagesError) internalFailure("Could not read preview pages", pagesError);
+  const pageSlugById = new Map((pages ?? []).map((page) => [page.id, page.slug]));
+  const baseRevisionIds = (items ?? []).map((item) => item.base_revision_id);
+  const { data: baseRevisions, error: baseError } = await admin
+    .from("content_revisions")
+    .select("id, data")
+    .in("id", baseRevisionIds);
+  if (baseError) internalFailure("Could not read base revisions", baseError);
+
+  const baseDataById = new Map(
+    (baseRevisions ?? []).map((revision) => [revision.id, revision.data]),
+  );
   const itemByRegion = new Map((items ?? []).map((item) => [item.region_id, item]));
   const pageOrder = { home: 0, pricing: 1, faq: 2 } as const;
   const diffs = (regions ?? []).map((region) => {
-    if (!region.region_id || !region.region_key || !region.page_slug) {
-      internalFailure("Preview region is incomplete", region);
-    }
-    const item = itemByRegion.get(region.region_id);
+    const pageSlug = pageSlugById.get(region.page_id);
+    if (!pageSlug) internalFailure("Preview page metadata is missing", region);
+    const item = itemByRegion.get(region.id);
     if (!item) internalFailure("Preview item is missing", region);
-    const before = region.data as Record<string, unknown>;
+    const baseData = baseDataById.get(item.base_revision_id);
+    if (!baseData) internalFailure("Preview base revision is missing", item);
+    const before = baseData as Record<string, unknown>;
     const after = item.proposed_data as Record<string, unknown>;
     const fields = [...new Set([...Object.keys(before), ...Object.keys(after)])]
       .filter((field) => !equalJson(before[field], after[field]))
@@ -145,8 +181,8 @@ export async function getChangesetReview(
       .map((field) => ({ field, before: before[field], after: after[field] }));
 
     return {
-      page: pageSlugSchema.parse(region.page_slug),
-      region_id: region.region_id,
+      page: pageSlugSchema.parse(pageSlug),
+      region_id: region.id,
       region_key: region.region_key,
       kind: region.kind,
       base_revision_id: item.base_revision_id,
@@ -160,18 +196,28 @@ export async function getChangesetReview(
       left.region_key.localeCompare(right.region_key),
   );
 
-  // Recheck after assembling the diff so a concurrent publication cannot
-  // return a review built across two base-revision states.
-  await requireOwnedReadyChangeset(authorId, changesetId);
+  // Recheck actionable previews after assembling the diff so a concurrent
+  // publication cannot return a review built across two base-revision states.
+  if (changeset.status === "ready") {
+    await assertReadyBasesCurrent(admin, changesetId);
+  }
+
+  const parsedValidation = readyValidationSchema.safeParse(
+    changeset.validation_result,
+  );
 
   return {
     id: changeset.id,
     title: changeset.title,
     summary: changeset.summary,
     status: changeset.status,
+    draftVersion: changeset.draft_version,
     validatedAt: changeset.validated_at,
     updatedAt: changeset.updated_at,
-    validation: readyValidationSchema.parse(changeset.validation_result),
+    publishedAt: changeset.published_at,
+    rejectedAt: changeset.rejected_at,
+    restoresChangesetId: changeset.restores_changeset_id,
+    validation: parsedValidation.success ? parsedValidation.data : null,
     pages: [...new Set(diffs.map((diff) => diff.page))],
     diffs,
   };
