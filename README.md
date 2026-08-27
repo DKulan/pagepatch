@@ -83,7 +83,7 @@ pnpm db:types
 pnpm verify
 ```
 
-`pnpm verify` runs lint, generated-route type checking, unit/integration tests, Playwright, and a production build. `pnpm assets:seed` reproducibly regenerates the checked-in WebP fixture.
+`pnpm verify` runs lint, generated-route type checking, unit/integration tests, serial shared-database Playwright flows, a production build, and a client-bundle secret scan. `pnpm assets:seed` reproducibly regenerates the checked-in WebP fixture.
 
 Playwright injects a standards-shaped `document.modelContext` test double. Tests cover the draft `execute(input, { signal })` shape plus both compatibility shapes observed from ChatGPT: `execute(input)` and `execute(input, {})`. Registration still uses an `AbortSignal` for deterministic cleanup.
 
@@ -160,6 +160,12 @@ Published and rejected preview URLs become decision receipts with their structur
 Public pages use a cookie-free Supabase client and fresh server rendering. `src/lib/content/repository.ts` reads the RLS-protected `published_content` view; `src/lib/content/map-published-content.ts` rejects malformed JSON; `src/lib/content/resolve-content.ts` selects published or authenticated changeset-overlay sources. Rendering never accepts HTML.
 
 The anonymous role may select published pages, regions, assets, and only each region's current revision. It receives no insert/update/delete policy. A database trigger rejects updates or deletes to revision history even for the administrative integration-test client.
+
+## Hardening and verification
+
+Every route receives a CSP plus referrer, permissions, framing, and MIME-sniffing protections; HTTPS deployments also receive HSTS and insecure-request upgrades. The CSP allows only the application origin plus the configured Supabase origin for connections, while preserving same-origin exact-preview iframes.
+
+Automated coverage includes authorization/RLS, forged and retained calls, revisions and transaction races, validation and claim-copy contradictions, private previews, publication/rejection/restore, signed image upload races and cleanup, MIME/pixel/metadata safety, responsive overflow across public/login/author/upload/preview/receipt states, production headers, and serious/critical WCAG A/AA checks. The complete agent workflow runs in Chromium (matching the target built-in browser), while the public responsive site also runs in Firefox. Production dependencies currently report no known audit vulnerabilities. The build fails if an actual Supabase secret or demo password appears in `.next/static`.
 
 ## GitHub ownership
 

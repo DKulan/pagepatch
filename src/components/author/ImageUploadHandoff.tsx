@@ -130,11 +130,11 @@ export function ImageUploadHandoff({
         </p>
         <dl className="mt-5 space-y-4 text-sm">
           <div className="flex justify-between gap-4">
-            <dt className="text-slate-500">Aspect ratio</dt>
+            <dt className="text-slate-300">Aspect ratio</dt>
             <dd className="font-medium text-white">{recommendation.aspectRatio}</dd>
           </div>
           <div className="flex justify-between gap-4">
-            <dt className="text-slate-500">Renditions</dt>
+            <dt className="text-slate-300">Renditions</dt>
             <dd className="text-right font-medium text-white">
               {recommendation.renditions
                 .map((item) => `${item.width}×${item.height}`)
@@ -142,23 +142,23 @@ export function ImageUploadHandoff({
             </dd>
           </div>
           <div className="flex justify-between gap-4">
-            <dt className="text-slate-500">Output</dt>
+            <dt className="text-slate-300">Output</dt>
             <dd className="font-medium text-white">{recommendation.preferredMime}</dd>
           </div>
           <div className="flex justify-between gap-4">
-            <dt className="text-slate-500">Master budget</dt>
+            <dt className="text-slate-300">Master budget</dt>
             <dd className="font-medium text-white">
               {Math.round(recommendation.maxBytes / 1000)} KB
             </dd>
           </div>
         </dl>
         <div className="mt-6 border-t border-white/10 pt-5">
-          <p className="font-mono text-[10px] tracking-[0.14em] text-slate-500 uppercase">
+          <p className="font-mono text-[10px] tracking-[0.14em] text-slate-300 uppercase">
             Required alt text
           </p>
           <p className="mt-2 text-sm leading-6 text-slate-300">{altText}</p>
         </div>
-        <p className="mt-6 text-xs leading-5 text-slate-500">
+        <p className="mt-6 text-xs leading-5 text-slate-300">
           Intent expires {new Intl.DateTimeFormat("en", {
             dateStyle: "medium",
             timeStyle: "short",
@@ -193,10 +193,14 @@ export function ImageUploadHandoff({
             Bytes upload directly to private Storage. PagePatch then decodes and
             re-encodes them before any candidate can enter the draft.
           </p>
+          <label className="sr-only" htmlFor="image-upload-input">
+            Image file
+          </label>
           <input
             accept="image/jpeg,image/png,image/webp"
             className="sr-only"
             data-testid="image-file-input"
+            id="image-upload-input"
             disabled={status === "authorizing" || status === "uploading" || status === "processing"}
             onChange={(event) => {
               const file = event.target.files?.[0];

@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -19,7 +22,9 @@
     "db:types": "node scripts/generate-database-types.mjs",
     "seed:users": "node --env-file=.env.local scripts/seed-demo-users.mjs",
     "assets:seed": "node scripts/generate-seed-assets.mjs",
-    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e && pnpm build"
+    "security:scan": "node scripts/check-client-secrets.mjs",
+    "verify:production": "node scripts/verify-production.mjs",
+    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e && pnpm verify:production && pnpm security:scan"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.5",
@@ -31,6 +36,7 @@
     "zod": "4.4.3"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.13.0",
     "@playwright/test": "1.62.1",
     "@tailwindcss/postcss": "4.3.3",
     "@testing-library/jest-dom": "7.0.1",

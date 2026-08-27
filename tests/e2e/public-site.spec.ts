@@ -1,5 +1,17 @@
 import { expect, test } from "@playwright/test";
 
+test("serves a restrictive browser security-header baseline", async ({ page }) => {
+  const response = await page.goto("/");
+  const headers = response?.headers() ?? {};
+
+  expect(headers["content-security-policy"]).toContain("default-src 'self'");
+  expect(headers["content-security-policy"]).toContain("frame-ancestors 'self'");
+  expect(headers["x-content-type-options"]).toBe("nosniff");
+  expect(headers["x-frame-options"]).toBe("SAMEORIGIN");
+  expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+  expect(headers["x-powered-by"]).toBeUndefined();
+});
+
 test("renders database-backed public content without authentication", async ({
   page,
 }) => {
@@ -13,7 +25,7 @@ test("renders database-backed public content without authentication", async ({
   ).toBeVisible();
   await expect(page.locator('[data-region-key="home.hero.copy"]')).toHaveAttribute(
     "data-region-revision",
-    "11900000-0000-4000-8000-000000000001",
+    /^[0-9a-f-]{36}$/,
   );
   await expect(page.getByText("two full weeks")).toBeVisible();
   await expect(

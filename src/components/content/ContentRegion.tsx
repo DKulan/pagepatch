@@ -238,7 +238,7 @@ export function ContentRegion({ region, priority = false }: ContentRegionProps) 
           </div>
           <div className="mt-9 flex items-end gap-3">
             <span className="text-5xl font-semibold tracking-[-0.06em]">{region.data.price}</span>
-            <span className={`pb-1 text-sm ${isAnnual ? "text-emerald-900/70" : "text-slate-400"}`}>
+            <span className={`pb-1 text-sm ${isAnnual ? "text-emerald-950" : "text-slate-400"}`}>
               {region.data.cadence}
             </span>
           </div>

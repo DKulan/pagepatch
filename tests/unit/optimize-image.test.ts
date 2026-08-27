@@ -63,6 +63,23 @@ describe("optimizeImage", () => {
     );
   });
 
+  it("rejects compressed images whose decoded pixel count exceeds the limit", async () => {
+    const oversizedPixels = await sharp({
+      create: {
+        width: 4500,
+        height: 4500,
+        channels: 3,
+        background: "#102119",
+      },
+    })
+      .png()
+      .toBuffer();
+
+    await expect(optimizeImage(oversizedPixels, policy)).rejects.toThrow(
+      "safely decoded",
+    );
+  });
+
   it("rejects inputs over the byte limit before decoding", async () => {
     await expect(
       optimizeImage(Buffer.alloc(8 * 1024 * 1024 + 1), policy),

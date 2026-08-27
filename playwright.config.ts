@@ -24,6 +24,11 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
     },
+    {
+      name: "firefox-public",
+      testMatch: /public-site\.spec\.ts/,
+      use: { ...devices["Desktop Firefox"] },
+    },
   ],
   webServer: {
     command: "pnpm dev",

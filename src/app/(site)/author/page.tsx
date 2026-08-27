@@ -78,7 +78,7 @@ export default async function AuthorPage() {
             ["Preview", "Private", "Requires this authenticated session"],
           ].map(([label, value, note]) => (
             <article className="rounded-3xl border border-white/10 bg-white/[0.045] p-6" key={label}>
-              <p className="font-mono text-[10px] tracking-[0.18em] text-slate-500 uppercase">
+              <p className="font-mono text-[10px] tracking-[0.18em] text-slate-300 uppercase">
                 {label}
               </p>
               <p className="mt-4 text-2xl font-semibold tracking-[-0.03em]">{value}</p>
@@ -155,7 +155,7 @@ export default async function AuthorPage() {
                       {changeset.itemCount} {changeset.itemCount === 1 ? "region" : "regions"}
                     </p>
                     <time
-                      className="mt-1 block text-xs text-slate-500"
+                      className="mt-1 block text-xs text-slate-300"
                       dateTime={
                         changeset.published_at ??
                         changeset.rejected_at ??
@@ -220,11 +220,11 @@ export default async function AuthorPage() {
                 Audit events
               </h2>
             </div>
-            <span className="text-xs text-slate-500">{auditEvents.length} recorded</span>
+            <span className="text-xs text-slate-300">{auditEvents.length} recorded</span>
           </div>
 
           {auditEvents.length === 0 ? (
-            <p className="mt-5 rounded-2xl border border-dashed border-white/10 p-6 text-sm text-slate-500">
+            <p className="mt-5 rounded-2xl border border-dashed border-white/10 p-6 text-sm text-slate-300">
               Publication, rejection, and restore events appear here.
             </p>
           ) : (
@@ -235,11 +235,11 @@ export default async function AuthorPage() {
                     <p className="text-sm font-medium text-white">
                       {event.event_type.replaceAll(".", " · ").replaceAll("_", " ")}
                     </p>
-                    <p className="mt-1 font-mono text-[10px] text-slate-600">
+                    <p className="mt-1 font-mono text-[10px] text-slate-300">
                       changeset {event.changeset_id.slice(0, 8)}
                     </p>
                   </div>
-                  <time className="text-xs text-slate-500" dateTime={event.created_at}>
+                  <time className="text-xs text-slate-300" dateTime={event.created_at}>
                     {new Intl.DateTimeFormat("en", {
                       dateStyle: "medium",
                       timeStyle: "short",

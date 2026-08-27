@@ -96,13 +96,13 @@ export function PreviewWorkspace({ review }: { review: ChangesetReview }) {
           </div>
           <dl className="grid grid-cols-2 gap-x-8 gap-y-2 text-xs lg:text-right">
             <div>
-              <dt className="font-mono tracking-[0.12em] text-slate-500 uppercase">Regions</dt>
+              <dt className="font-mono tracking-[0.12em] text-slate-300 uppercase">Regions</dt>
               <dd className="mt-1 text-white">
                 {review.validation?.changed_region_count ?? review.diffs.length}
               </dd>
             </div>
             <div>
-              <dt className="font-mono tracking-[0.12em] text-slate-500 uppercase">Manifest</dt>
+              <dt className="font-mono tracking-[0.12em] text-slate-300 uppercase">Manifest</dt>
               <dd className="mt-1 font-mono text-emerald-300">
                 {review.validation
                   ? `${review.validation.manifest_hash.slice(0, 12)}…`
@@ -147,7 +147,7 @@ export function PreviewWorkspace({ review }: { review: ChangesetReview }) {
                 <button
                   aria-pressed={device === option}
                   className={`rounded-lg px-3 py-1.5 text-xs font-semibold capitalize focus-visible:outline-2 focus-visible:outline-emerald-700 ${
-                    device === option ? "bg-white text-slate-950 shadow-sm" : "text-slate-500"
+                    device === option ? "bg-white text-slate-950 shadow-sm" : "text-slate-700"
                   }`}
                   key={option}
                   onClick={() => setDevice(option)}
@@ -170,7 +170,7 @@ export function PreviewWorkspace({ review }: { review: ChangesetReview }) {
                 <span className="size-2.5 rounded-full bg-rose-300" />
                 <span className="size-2.5 rounded-full bg-amber-300" />
                 <span className="size-2.5 rounded-full bg-emerald-300" />
-                <span className="ml-2 truncate font-mono text-[10px] text-slate-400">
+                <span className="ml-2 truncate font-mono text-[10px] text-slate-700">
                   Private preview · {displayPage(selectedPage)}
                 </span>
               </div>
@@ -189,7 +189,7 @@ export function PreviewWorkspace({ review }: { review: ChangesetReview }) {
               ? "border-emerald-200 bg-emerald-50"
               : "border-rose-200 bg-rose-50"
           }`}>
-            <p className="font-mono text-[10px] tracking-[0.16em] text-slate-500 uppercase">
+            <p className="font-mono text-[10px] tracking-[0.16em] text-slate-700 uppercase">
               Immutable decision receipt
             </p>
             <h2 className="mt-3 text-2xl font-semibold">
@@ -215,7 +215,7 @@ export function PreviewWorkspace({ review }: { review: ChangesetReview }) {
                 {displayPage(selectedPage)} changes
               </h2>
             </div>
-            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-500">
+            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-700">
               {selectedDiffs.length} {selectedDiffs.length === 1 ? "region" : "regions"}
             </span>
           </div>
@@ -225,7 +225,7 @@ export function PreviewWorkspace({ review }: { review: ChangesetReview }) {
               <article className="py-4" key={diff.region_id}>
                 <div className="mb-2 flex flex-wrap items-center gap-2">
                   <h3 className="font-semibold">{diff.region_key}</h3>
-                  <span className="rounded-full bg-slate-100 px-2 py-1 font-mono text-[10px] text-slate-500">
+                  <span className="rounded-full bg-slate-100 px-2 py-1 font-mono text-[10px] text-slate-700">
                     v{diff.item_version}
                   </span>
                 </div>

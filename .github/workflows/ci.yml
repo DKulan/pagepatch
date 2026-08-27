@@ -1,0 +1,48 @@
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.62.10
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium firefox
+      - name: Start local Supabase
+        run: |
+          supabase start
+          eval "$(supabase status -o env)"
+          AUTHOR_PASSWORD="$(openssl rand -hex 20)Aa!"
+          VISITOR_PASSWORD="$(openssl rand -hex 20)Bb!"
+          cat > .env.local <<EOF
+          NEXT_PUBLIC_SUPABASE_URL=$API_URL
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY
+          SUPABASE_SECRET_KEY=$SECRET_KEY
+          NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3000
+          DEMO_AUTHOR_EMAIL=author@pagepatch.local
+          DEMO_AUTHOR_PASSWORD=$AUTHOR_PASSWORD
+          DEMO_VISITOR_EMAIL=visitor@pagepatch.local
+          DEMO_VISITOR_PASSWORD=$VISITOR_PASSWORD
+          EOF
+      - run: pnpm supabase:reset
+      - run: supabase db lint --local --level warning
+      - run: pnpm verify
+      - if: always()
+        run: supabase stop --no-backup
