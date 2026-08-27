@@ -46,8 +46,8 @@ export function WebMcpProbe() {
             readOnlyHint: true,
             untrustedContentHint: false,
           },
-          execute: async (_input, { signal }) => {
-            signal.throwIfAborted();
+          execute: async (_input, options) => {
+            options?.signal?.throwIfAborted();
 
             return {
               ok: true,
@@ -81,8 +81,8 @@ export function WebMcpProbe() {
             readOnlyHint: true,
             untrustedContentHint: true,
           },
-          execute: async (input, { signal }) => {
-            signal.throwIfAborted();
+          execute: async (input, options) => {
+            options?.signal?.throwIfAborted();
             const sourceReference = input.source_reference;
 
             if (typeof sourceReference !== "string") {

@@ -6,7 +6,7 @@ It is intentionally **not** a hosted CMS or arbitrary page builder. The applicat
 
 ## Current status
 
-The repository contains the Step 1 feasibility baseline:
+The repository contains the completed Step 1 feasibility baseline:
 
 - Next.js 16.3.3, React 19.2.8, TypeScript, and Tailwind CSS
 - Official `@supabase/ssr` browser/server/proxy patterns
@@ -57,7 +57,7 @@ pnpm test:e2e
 pnpm build
 ```
 
-Playwright injects a standards-shaped `document.modelContext` test double. This verifies the registration, execution, and abort lifecycle but does not replace the required manual ChatGPT built-in-browser check.
+Playwright injects a standards-shaped `document.modelContext` test double. Tests cover the draft `execute(input, { signal })` shape plus both compatibility shapes observed from ChatGPT: `execute(input)` and `execute(input, {})`. Registration still uses an `AbortSignal` for deterministic cleanup.
 
 ## WebMCP feasibility check
 
@@ -75,10 +75,15 @@ Use the latest ChatGPT desktop app, a supported personal workspace, and a model 
 | Check | Result |
 |---|---|
 | Registration/execution through automated browser harness | Passed |
-| Registration in ChatGPT built-in browser | Pending manual check |
-| Pasted-chat image produces a site-readable HTTPS reference | Pending manual check |
+| Registration in ChatGPT built-in browser | Passed: both probe tools discovered on localhost |
+| Probe execution in ChatGPT built-in browser | Passed after accepting `execute(input, {})` without a signal |
+| Pasted-chat image produces a site-readable HTTPS reference | Unsupported: ChatGPT exposed no URL, path, ID, or attachment reference |
 
-WebMCP's documented inputs are JSON Schema values; it does not currently define a binary `File`, `Blob`, or ChatGPT-attachment argument. Unless the manual check proves a safe HTTPS handoff, PagePatch will use the agreed deterministic fallback: the agent creates a short-lived upload intent, the author pastes/drops the image on an authenticated PagePatch route, and the browser uploads directly to private Supabase Storage. Image bytes will never be serialized through tool JSON.
+### Image transport decision
+
+The August 2026 localhost test confirmed that ChatGPT could see an image pasted into its conversation but exposed no URL, path, ID, or attachment reference that could populate the required JSON tool argument. Task/session identifiers were available but were not image references. PagePatch will not invent a reference or serialize binary/base64 through tool JSON.
+
+PagePatch therefore uses the agreed deterministic fallback: the agent creates a short-lived upload intent, the author pastes/drops the same image on an authenticated PagePatch route, and that page uploads directly to private Supabase Storage. Subsequent WebMCP calls use only the resulting proposal ID.
 
 ## GitHub ownership
 

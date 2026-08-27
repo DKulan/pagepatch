@@ -45,17 +45,26 @@ describe("WebMcpProbe", () => {
     });
     expect(probeOptions.signal.aborted).toBe(false);
 
-    const execution = await probeTool.execute(
-      {},
-      { signal: new AbortController().signal },
-    );
-    expect(execution).toMatchObject({ ok: true, transport: "structured-json" });
+    // ChatGPT's current site-tools runtime may invoke execute with no options
+    // or with an empty options object instead of providing a signal.
+    const executionWithoutOptions = await probeTool.execute({});
+    const executionWithEmptyOptions = await probeTool.execute({}, {});
+    expect(executionWithoutOptions).toMatchObject({
+      ok: true,
+      transport: "structured-json",
+    });
+    expect(executionWithEmptyOptions).toMatchObject({
+      ok: true,
+      transport: "structured-json",
+    });
+    await expect(
+      probeTool.execute({}, { signal: AbortSignal.abort("cancelled") }),
+    ).rejects.toBe("cancelled");
 
     const [imageTool, imageOptions] = imageCall!;
-    const imageResult = await imageTool.execute(
-      { source_reference: "sandbox:/mnt/data/launch.png" },
-      { signal: new AbortController().signal },
-    );
+    const imageResult = await imageTool.execute({
+      source_reference: "sandbox:/mnt/data/launch.png",
+    });
     expect(imageResult).toMatchObject({
       received: true,
       referenceKind: "sandbox",

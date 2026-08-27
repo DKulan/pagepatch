@@ -43,7 +43,7 @@ test("registers and executes the read-only WebMCP probe", async ({ page }) => {
           {
             execute: (
               input: Record<string, unknown>,
-              options: { signal: AbortSignal },
+              options?: { signal?: AbortSignal },
             ) => Promise<unknown>;
           }
         >;
@@ -54,13 +54,10 @@ test("registers and executes the read-only WebMCP probe", async ({ page }) => {
     if (!probe || !imageProbe) throw new Error("Probe tools were not registered");
 
     return {
-      probe: await probe.execute(
-        {},
-        { signal: new AbortController().signal },
-      ),
+      probe: await probe.execute({}, {}),
       image: await imageProbe.execute(
         { source_reference: "https://example.com/launch.png" },
-        { signal: new AbortController().signal },
+        {},
       ),
     };
   });

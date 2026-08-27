@@ -6,7 +6,7 @@ type WebMcpToolAnnotations = {
 };
 
 type WebMcpToolExecuteOptions = {
-  signal: AbortSignal;
+  signal?: AbortSignal;
 };
 
 type WebMcpTool = {
@@ -17,7 +17,7 @@ type WebMcpTool = {
   annotations?: WebMcpToolAnnotations;
   execute: (
     input: Record<string, unknown>,
-    options: WebMcpToolExecuteOptions,
+    options?: WebMcpToolExecuteOptions,
   ) => unknown | Promise<unknown>;
 };
 
