@@ -13,6 +13,7 @@ import { textReflectsClaim } from "@/lib/changesets/claim-text";
 import type { ValidateChangesetInput } from "@/lib/changesets/contracts";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { WebMcpServiceError } from "@/lib/webmcp/errors";
+import { boundToolResult } from "@/lib/webmcp/result-budget";
 import type { Json } from "@/types/database";
 
 type ValidationIssue = {
@@ -96,6 +97,22 @@ function valueAtPath(value: unknown, path: string): unknown {
     }
     return (current as Record<string, unknown>)[segment];
   }, value);
+}
+
+function compactValidationIssues(issues: ValidationIssue[]) {
+  return issues.slice(0, 3).map((issue) => ({
+    ...issue,
+    message:
+      issue.message.length > 120
+        ? `${issue.message.slice(0, 117)}…`
+        : issue.message,
+    regions: issue.regions
+      .slice(0, 3)
+      .map((region) =>
+        region.length > 64 ? `${region.slice(0, 61)}…` : region,
+      ),
+    region_count: issue.regions.length,
+  }));
 }
 
 function validateRegionClaims(
@@ -286,13 +303,31 @@ export async function validateChangeset(
     baseConflicts.length === 0 &&
     changeset.validation_result
   ) {
-    return {
+    const cached = {
       ok: true,
       changeset_id: changeset.id,
       status: changeset.status,
       changeset_version: changeset.draft_version,
       validation: changeset.validation_result,
     };
+    return boundToolResult(cached, () => ({
+      ok: true,
+      changeset_id: changeset.id,
+      status: changeset.status,
+      changeset_version: changeset.draft_version,
+      validation: {
+        valid: true,
+        issue_count: 0,
+        manifest_hash:
+          changeset.validation_result &&
+          typeof changeset.validation_result === "object" &&
+          !Array.isArray(changeset.validation_result)
+            ? changeset.validation_result.manifest_hash ?? null
+            : null,
+        issues: [],
+        truncated: true,
+      },
+    }));
   }
 
   const valid = changeset.status === "draft" && issues.length === 0;
@@ -317,7 +352,8 @@ export async function validateChangeset(
     checked_at: checkedAt,
     changed_region_count: items?.length ?? 0,
     manifest_hash: valid ? manifestHash : null,
-    issues: issues.slice(0, 12),
+    issue_count: issues.length,
+    issues: compactValidationIssues(issues),
   };
 
   let transitioned: {
@@ -354,11 +390,24 @@ export async function validateChangeset(
     internalFailure("Validation transaction returned no result", null);
   }
 
-  return {
+  const response = {
     ok: true,
     changeset_id: changeset.id,
     status: transitioned.status,
     changeset_version: transitioned.draft_version,
     validation: validationResult,
   };
+  return boundToolResult(response, () => ({
+    ok: true,
+    changeset_id: changeset.id,
+    status: transitioned.status,
+    changeset_version: transitioned.draft_version,
+    validation: {
+      valid: validationResult.valid,
+      issue_count: validationResult.issue_count,
+      manifest_hash: validationResult.manifest_hash,
+      issues: [],
+      truncated: true,
+    },
+  }));
 }

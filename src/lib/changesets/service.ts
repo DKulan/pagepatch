@@ -10,12 +10,14 @@ import { applyValidatedRegionPatch } from "@/lib/content/validate-edit";
 import type {
   CreateChangesetInput,
   EditContentInput,
+  GetChangesetStatusInput,
   GetContentConstraintsInput,
   ListEditableRegionsInput,
 } from "@/lib/changesets/contracts";
 import { threeWayRebaseTopLevel } from "@/lib/changesets/three-way-rebase";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { WebMcpServiceError } from "@/lib/webmcp/errors";
+import { boundToolResult } from "@/lib/webmcp/result-budget";
 import type { Json } from "@/types/database";
 
 function internalFailure(message: string, cause: unknown): never {
@@ -331,11 +333,121 @@ export async function editContent(
   };
 }
 
+export async function getChangesetStatus(
+  authorId: string,
+  input: GetChangesetStatusInput,
+) {
+  const admin = createAdminClient();
+  const { data: changeset, error } = await admin
+    .from("changesets")
+    .select(
+      "id, title, status, draft_version, validation_result, updated_at, published_at, rejected_at, restores_changeset_id",
+    )
+    .eq("id", input.changeset_id)
+    .eq("owner_id", authorId)
+    .maybeSingle();
+  if (error) internalFailure("Could not read changeset status", error);
+  if (!changeset) {
+    throw new WebMcpServiceError("NOT_FOUND", "Changeset not found");
+  }
+
+  const { data: items, error: itemError } = await admin
+    .from("changeset_items")
+    .select("region_id, base_revision_id, item_version")
+    .eq("changeset_id", changeset.id)
+    .order("updated_at");
+  if (itemError) internalFailure("Could not read changeset items", itemError);
+  const regionIds = (items ?? []).map((item) => item.region_id);
+  const { data: regions, error: regionError } =
+    regionIds.length > 0
+      ? await admin
+          .from("content_regions")
+          .select("id, region_key")
+          .in("id", regionIds)
+      : { data: [], error: null };
+  if (regionError) internalFailure("Could not read changed regions", regionError);
+  const keyById = new Map((regions ?? []).map((region) => [region.id, region.region_key]));
+  const changedRegions = (items ?? [])
+    .map((item) => ({
+      id: item.region_id,
+      key: (keyById.get(item.region_id) ?? item.region_id).slice(0, 64),
+      base_revision_id: item.base_revision_id,
+      item_version: item.item_version,
+    }))
+    .sort((left, right) => left.key.localeCompare(right.key));
+
+  const validation =
+    changeset.validation_result &&
+    typeof changeset.validation_result === "object" &&
+    !Array.isArray(changeset.validation_result)
+      ? (changeset.validation_result as Record<string, Json | undefined>)
+      : null;
+  const issues = Array.isArray(validation?.issues)
+    ? validation.issues.slice(0, 3)
+    : [];
+  const reviewUrl =
+    changeset.status === "ready" ||
+    changeset.status === "published" ||
+    changeset.status === "rejected"
+      ? `/preview/${changeset.id}`
+      : null;
+
+  const response = {
+    ok: true,
+    changeset: {
+      id: changeset.id,
+      title: changeset.title,
+      status: changeset.status,
+      draft_version: changeset.draft_version,
+      changed_region_count: changedRegions.length,
+      changed_regions: changedRegions.slice(0, 4),
+      validation: validation
+        ? {
+            valid: validation.valid ?? false,
+            manifest_hash: validation.manifest_hash ?? null,
+            issue_count:
+              typeof validation.issue_count === "number"
+                ? validation.issue_count
+                : issues.length,
+            issues,
+          }
+        : null,
+      review_url: reviewUrl,
+      restores_changeset_id: changeset.restores_changeset_id,
+      updated_at: changeset.updated_at,
+      published_at: changeset.published_at,
+      rejected_at: changeset.rejected_at,
+    },
+  };
+
+  return boundToolResult(response, (value) => ({
+    ok: true,
+    changeset: {
+      id: value.changeset.id,
+      title: value.changeset.title.slice(0, 60),
+      status: value.changeset.status,
+      draft_version: value.changeset.draft_version,
+      changed_region_count: value.changeset.changed_region_count,
+      validation: value.changeset.validation
+        ? {
+            valid: value.changeset.validation.valid,
+            manifest_hash: value.changeset.validation.manifest_hash,
+            issue_count: value.changeset.validation.issue_count,
+          }
+        : null,
+      review_url: value.changeset.review_url,
+      truncated: true,
+    },
+  }));
+}
+
 export async function listAuthorChangesets(authorId: string) {
   const admin = createAdminClient();
   const { data: changesets, error } = await admin
     .from("changesets")
-    .select("id, title, summary, status, created_at, updated_at")
+    .select(
+      "id, title, summary, status, draft_version, validation_result, created_at, updated_at, published_at, rejected_at, restores_changeset_id",
+    )
     .eq("owner_id", authorId)
     .order("updated_at", { ascending: false });
 

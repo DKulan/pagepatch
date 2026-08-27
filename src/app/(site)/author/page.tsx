@@ -8,6 +8,13 @@ import { AuthorizationError } from "@/lib/auth/authorization-error";
 import { requireAuthor } from "@/lib/auth/viewer";
 import { listAuthorAuditEvents } from "@/lib/changesets/publication";
 import { listAuthorChangesets } from "@/lib/changesets/service";
+import type { Json } from "@/types/database";
+
+function validationIssueCount(value: Json | null) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return 0;
+  if (typeof value.issue_count === "number") return value.issue_count;
+  return Array.isArray(value.issues) ? value.issues.length : 0;
+}
 
 export const dynamic = "force-dynamic";
 
@@ -132,13 +139,44 @@ export default async function AuthorPage() {
                         {changeset.summary}
                       </p>
                     ) : null}
+                    {validationIssueCount(changeset.validation_result) > 0 ? (
+                      <p className="mt-2 text-xs font-medium text-amber-200">
+                        {validationIssueCount(changeset.validation_result)} validation issues need attention
+                      </p>
+                    ) : null}
+                    {changeset.restores_changeset_id ? (
+                      <p className="mt-2 text-xs text-violet-200">
+                        Restores publication {changeset.restores_changeset_id.slice(0, 8)}
+                      </p>
+                    ) : null}
                   </div>
                   <div className="text-left sm:text-right">
                     <p className="text-sm font-medium text-white">
                       {changeset.itemCount} {changeset.itemCount === 1 ? "region" : "regions"}
                     </p>
-                    <time className="mt-1 block text-xs text-slate-500" dateTime={changeset.updated_at}>
-                      Updated {new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(changeset.updated_at))}
+                    <time
+                      className="mt-1 block text-xs text-slate-500"
+                      dateTime={
+                        changeset.published_at ??
+                        changeset.rejected_at ??
+                        changeset.updated_at
+                      }
+                    >
+                      {changeset.status === "published"
+                        ? "Published"
+                        : changeset.status === "rejected"
+                          ? "Rejected"
+                          : "Updated"}{" "}
+                      {new Intl.DateTimeFormat("en", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      }).format(
+                        new Date(
+                          changeset.published_at ??
+                            changeset.rejected_at ??
+                            changeset.updated_at,
+                        ),
+                      )}
                     </time>
                     {changeset.status === "ready" ? (
                       <Link

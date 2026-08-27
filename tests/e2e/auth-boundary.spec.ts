@@ -227,7 +227,7 @@ test("author tools use the live session and retained calls fail after logout", a
 
   await expect(page).toHaveURL("/author");
   await expect(page.getByTestId("author-tool-status")).toContainText(
-    "11 author tools active",
+    "12 author tools active",
   );
 
   const registeredNames = await page.evaluate(() =>
@@ -243,6 +243,7 @@ test("author tools use the live session and retained calls fail after logout", a
     "create_preview",
     "edit_content",
     "get_author_session",
+    "get_changeset_status",
     "get_content_constraints",
     "inspect_image_slot",
     "list_editable_regions",
@@ -269,6 +270,9 @@ test("author tools use the live session and retained calls fail after logout", a
     role: "author",
     capability: "draft-only",
   });
+  await expect(page.getByTestId("author-tool-activity")).toContainText(
+    "get_author_session · complete",
+  );
 
   const wrongOrigin = await page.request.post("/api/webmcp/author-probe", {
     headers: {

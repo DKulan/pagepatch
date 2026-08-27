@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 
 import { PreviewWorkspace } from "@/components/author/PreviewWorkspace";
+import { AuthorToolBridge } from "@/components/webmcp/AuthorToolBridge";
 import { AuthorizationError } from "@/lib/auth/authorization-error";
 import { requireAuthor } from "@/lib/auth/viewer";
 import { getChangesetReview } from "@/lib/changesets/preview";
@@ -52,5 +53,10 @@ export default async function PreviewPage(
     throw error;
   }
 
-  return <PreviewWorkspace review={review} />;
+  return (
+    <>
+      <AuthorToolBridge displayName={author.displayName} />
+      <PreviewWorkspace review={review} />
+    </>
+  );
 }

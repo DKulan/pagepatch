@@ -6,7 +6,7 @@ It is intentionally **not** a hosted CMS or arbitrary page builder. The applicat
 
 ## Current status
 
-The repository contains the completed feasibility, content, authorization, drafting, validation, preview, publication, audit, restore, and image-replacement foundations (Steps 1–7):
+The repository contains the completed product implementation through WebMCP lifecycle and author UX (Steps 1–8):
 
 - Next.js 16.3.3, React 19.2.8, TypeScript, Tailwind CSS, Supabase, Vitest, and Playwright
 - A polished database-backed homepage, pricing page, and FAQ rendered through shared typed regions
@@ -22,7 +22,7 @@ The repository contains the completed feasibility, content, authorization, draft
 - Immutable author audit history and restore-as-a-new-validated-changeset
 - A recorded ChatGPT attachment result and the selected same-site upload fallback
 
-The feasibility probe is confined to `/dev/webmcp` in development. Signed-out and `visitor` sessions register no author tools. A verified author receives eleven operational site tools:
+The feasibility probe is confined to `/dev/webmcp` in development. Signed-out and `visitor` sessions register no author tools. A verified author receives twelve operational site tools:
 
 - `get_author_session`
 - `list_editable_regions`
@@ -33,10 +33,11 @@ The feasibility probe is confined to `/dev/webmcp` in development. Signed-out an
 - `prepare_image_upload`
 - `analyze_image_candidate`
 - `resolve_image_proposal`
+- `get_changeset_status`
 - `validate_changeset`
 - `create_preview`
 
-The mutation tools are draft/state-transition only. There is intentionally no publish tool.
+The mutation tools are draft/state-transition only. There is intentionally no publish tool. `get_changeset_status` lets an agent resume safely with current changeset/item versions, validation issues or manifest, and the private review URL.
 
 ## Local setup
 
@@ -125,6 +126,8 @@ Supabase proves identity; `public.profiles.role` is the authoritative applicatio
 Every `/api/webmcp/*` operation requires a valid author session, same origin, JSON content type, a bounded body, and schema-valid input. Preview and draft-asset responses remain private; published normalized assets are served with immutable public caching.
 
 Browser clients receive read-only RLS access to owned drafts but no direct insert/update/delete privilege. Draft mutation goes through the same-origin server layer, which validates region schemas, editable fields, field budgets, protected audiences, ownership, state, and the expected immutable revision before using its server-only database client.
+
+The client bridge combines each invocation signal with its registration lifecycle signal, shows running/completed/failed tool activity, refreshes author UI after state changes, and immediately aborts/unregisters the entire catalog on logout or Supabase `SIGNED_OUT`. A server check still gates every retained call. Status and validation responses enforce a 1,400-byte serialized ceiling with explicit counts and a compact fallback rather than silently overflowing the WebMCP result budget.
 
 ## Draft editing seam
 

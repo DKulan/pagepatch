@@ -21,6 +21,12 @@ export const createChangesetInputSchema = z
   })
   .strict();
 
+export const getChangesetStatusInputSchema = z
+  .object({
+    changeset_id: z.uuid(),
+  })
+  .strict();
+
 export const validateChangesetInputSchema = z
   .object({
     changeset_id: z.uuid(),
@@ -50,6 +56,9 @@ export type GetContentConstraintsInput = z.infer<
 >;
 export type CreateChangesetInput = z.infer<typeof createChangesetInputSchema>;
 export type EditContentInput = z.infer<typeof editContentInputSchema>;
+export type GetChangesetStatusInput = z.infer<
+  typeof getChangesetStatusInputSchema
+>;
 export type ValidateChangesetInput = z.infer<
   typeof validateChangesetInputSchema
 >;

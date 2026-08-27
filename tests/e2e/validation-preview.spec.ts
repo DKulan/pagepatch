@@ -47,7 +47,7 @@ async function login(page: Page) {
   await page.getByRole("button", { name: "Continue as author" }).click();
   await expect(page).toHaveURL("/author");
   await expect(page.getByTestId("author-tool-status")).toContainText(
-    "11 author tools active",
+    "12 author tools active",
   );
 }
 
@@ -201,6 +201,18 @@ test("validation rejects persisted missing claims and protected-region items", a
         }),
       ]),
     );
+    const status = await callTool(page, "get_changeset_status", {
+      changeset_id: changesetId,
+    });
+    expect(new TextEncoder().encode(JSON.stringify(status)).byteLength).toBeLessThanOrEqual(
+      1400,
+    );
+    expect(status).toMatchObject({
+      changeset: {
+        changed_region_count: 2,
+        validation: { valid: false, issue_count: expect.any(Number) },
+      },
+    });
   } finally {
     if (changesetId) {
       await admin.from("changesets").delete().eq("id", changesetId);
@@ -269,7 +281,8 @@ test("edit and validation transitions serialize without producing a stale ready 
         revisionId: home.revision_id,
       },
     );
-    expect(outcomes.map((outcome) => outcome.status).sort()).toEqual([200, 409]);
+    const statuses = outcomes.map((outcome) => outcome.status).sort();
+    expect([[200, 200], [200, 409]]).toContainEqual(statuses);
 
     const state = await admin
       .from("changesets")
@@ -282,12 +295,21 @@ test("edit and validation transitions serialize without producing a stale ready 
       .eq("changeset_id", changesetId)
       .single();
 
+    const editOutcome = outcomes.find(
+      (outcome) => outcome.operation === "edit",
+    )!;
     if (state.data?.status === "ready") {
-      expect(item.data?.item_version).toBe(1);
+      expect(item.data?.item_version).toBe(
+        editOutcome.status === 200 ? 2 : 1,
+      );
+      expect(state.data?.draft_version).toBe(
+        editOutcome.status === 200 ? 3 : 2,
+      );
       expect(state.data.validation_result).toMatchObject({ valid: true });
     } else {
       expect(state.data?.status).toBe("draft");
       expect(item.data?.item_version).toBe(2);
+      expect(state.data?.draft_version).toBe(2);
       expect(state.data?.validation_result).toBeNull();
     }
   } finally {
@@ -598,6 +620,29 @@ test("catches stale cross-page policy then renders an exact private preview", as
     });
     expect(valid.validation.manifest_hash).toMatch(/^[a-f0-9]{64}$/);
 
+    const status = (await callTool(page, "get_changeset_status", {
+      changeset_id: changesetId,
+    })) as {
+      changeset: {
+        status: string;
+        changed_regions: Array<{ key: string; item_version: number }>;
+        validation: { valid: boolean; manifest_hash: string };
+        review_url: string;
+      };
+    };
+    expect(JSON.stringify(status).length).toBeLessThan(1500);
+    expect(status.changeset).toMatchObject({
+      status: "ready",
+      validation: {
+        valid: true,
+        manifest_hash: valid.validation.manifest_hash,
+      },
+      review_url: `/preview/${changesetId}`,
+    });
+    expect(status.changeset.changed_regions.map((region) => region.key)).toEqual(
+      ["faq.monthly-billing", "home.hero.copy", "pricing.monthly"],
+    );
+
     const preview = (await callTool(page, "create_preview", {
       changeset_id: changesetId,
     })) as {
@@ -618,6 +663,16 @@ test("catches stale cross-page policy then renders an exact private preview", as
     await expect(page.getByText("No charge for 14 days.")).toBeVisible();
     await page.goto(preview.preview_url);
 
+    await expect(page.getByTestId("author-tool-status")).toContainText(
+      "12 author tools active",
+    );
+    const statusFromPreview = (await callTool(page, "get_changeset_status", {
+      changeset_id: changesetId,
+    })) as { changeset: { status: string; review_url: string } };
+    expect(statusFromPreview.changeset).toMatchObject({
+      status: "ready",
+      review_url: preview.preview_url,
+    });
     await expect(page.getByRole("heading", { name: "Seven-day trial launch" })).toBeVisible();
     await expect(page.getByText("Validated draft")).toBeVisible();
     await expect(page.getByText("two full weeks", { exact: false })).toBeVisible();

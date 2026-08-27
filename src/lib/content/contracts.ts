@@ -58,7 +58,7 @@ export const contentClaimSchema = z
   .object({
     key: z.string().regex(/^[a-z][a-z0-9_]*$/),
     audience: audienceSchema,
-    value: z.union([z.number(), z.string(), z.boolean()]),
+    value: z.union([z.number().finite(), z.string().max(120), z.boolean()]),
   })
   .strict();
 

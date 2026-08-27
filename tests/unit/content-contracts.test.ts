@@ -70,6 +70,24 @@ describe("content contracts", () => {
     ).toThrow();
   });
 
+  it("bounds string claim values used in tool-visible validation issues", () => {
+    expect(() =>
+      publishedRegionSchema.parse({
+        ...baseRegion,
+        data: {
+          ...baseRegion.data,
+          claims: [
+            {
+              key: "trial_days",
+              audience: "new_monthly",
+              value: "x".repeat(121),
+            },
+          ],
+        },
+      }),
+    ).toThrow();
+  });
+
   it("requires useful alt text for image regions", () => {
     expect(() =>
       publishedRegionSchema.parse({

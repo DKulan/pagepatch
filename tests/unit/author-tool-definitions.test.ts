@@ -10,6 +10,7 @@ describe("author tool definitions", () => {
       "create_preview",
       "edit_content",
       "get_author_session",
+      "get_changeset_status",
       "get_content_constraints",
       "inspect_image_slot",
       "list_editable_regions",
@@ -40,6 +41,7 @@ describe("author tool definitions", () => {
       "get_content_constraints",
       "inspect_image_slot",
       "analyze_image_candidate",
+      "get_changeset_status",
       "create_preview",
     ]);
   });

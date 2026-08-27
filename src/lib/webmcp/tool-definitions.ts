@@ -177,6 +177,28 @@ export const AUTHOR_TOOL_DEFINITIONS: readonly AuthorToolDefinition[] = [
     refreshAfter: true,
   },
   {
+    name: "get_changeset_status",
+    title: "Read PagePatch changeset status",
+    description:
+      "Read an owned changeset's state, draft version, changed region and item versions, validation issues or manifest, and private review URL.",
+    endpoint: "/api/webmcp/changeset-status",
+    inputSchema: {
+      type: "object",
+      properties: {
+        changeset_id: {
+          type: "string",
+          format: "uuid",
+          description: "Owned changeset whose compact state should be read.",
+        },
+      },
+      required: ["changeset_id"],
+      additionalProperties: false,
+    },
+    readOnly: true,
+    untrustedContent: true,
+    refreshAfter: false,
+  },
+  {
     name: "validate_changeset",
     title: "Validate a PagePatch draft",
     description:
