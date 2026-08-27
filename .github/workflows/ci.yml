@@ -21,7 +21,7 @@ jobs:
           cache: pnpm
       - uses: supabase/setup-cli@v1
         with:
-          version: 2.62.10
+          version: 2.115.0
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium firefox
@@ -34,7 +34,7 @@ jobs:
           cat > .env.local <<EOF
           NEXT_PUBLIC_SUPABASE_URL=$API_URL
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY
-          SUPABASE_SECRET_KEY=$SECRET_KEY
+          SUPABASE_SECRET_KEY=$SERVICE_ROLE_KEY
           NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3000
           DEMO_AUTHOR_EMAIL=author@pagepatch.local
           DEMO_AUTHOR_PASSWORD=$AUTHOR_PASSWORD

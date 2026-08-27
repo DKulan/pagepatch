@@ -45,7 +45,7 @@ The mutation tools are draft/state-transition only. There is intentionally no pu
 
 ## Local setup
 
-Prerequisites: Node 20+, pnpm 10+, Docker, and Supabase CLI 2+.
+Prerequisites: Node 20+, pnpm 10+, Docker, and Supabase CLI 2.115+.
 
 ```bash
 pnpm install
