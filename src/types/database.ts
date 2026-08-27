@@ -1,0 +1,392 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  public: {
+    Tables: {
+      assets: {
+        Row: {
+          bytes: number
+          created_at: string
+          delivery_path: string
+          height: number
+          id: string
+          lifecycle: Database["public"]["Enums"]["asset_lifecycle"]
+          mime: string
+          renditions: Json
+          sha256: string
+          storage_path: string
+          width: number
+        }
+        Insert: {
+          bytes: number
+          created_at?: string
+          delivery_path: string
+          height: number
+          id?: string
+          lifecycle?: Database["public"]["Enums"]["asset_lifecycle"]
+          mime: string
+          renditions?: Json
+          sha256: string
+          storage_path: string
+          width: number
+        }
+        Update: {
+          bytes?: number
+          created_at?: string
+          delivery_path?: string
+          height?: number
+          id?: string
+          lifecycle?: Database["public"]["Enums"]["asset_lifecycle"]
+          mime?: string
+          renditions?: Json
+          sha256?: string
+          storage_path?: string
+          width?: number
+        }
+        Relationships: []
+      }
+      content_regions: {
+        Row: {
+          audience_tags: string[]
+          constraints: Json
+          created_at: string
+          current_revision_id: string
+          id: string
+          is_editable: boolean
+          kind: Database["public"]["Enums"]["content_region_kind"]
+          label: string
+          page_id: string
+          region_key: string
+          schema_version: number
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          audience_tags?: string[]
+          constraints?: Json
+          created_at?: string
+          current_revision_id: string
+          id?: string
+          is_editable?: boolean
+          kind: Database["public"]["Enums"]["content_region_kind"]
+          label: string
+          page_id: string
+          region_key: string
+          schema_version?: number
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          audience_tags?: string[]
+          constraints?: Json
+          created_at?: string
+          current_revision_id?: string
+          id?: string
+          is_editable?: boolean
+          kind?: Database["public"]["Enums"]["content_region_kind"]
+          label?: string
+          page_id?: string
+          region_key?: string
+          schema_version?: number
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_regions_current_revision_fkey"
+            columns: ["current_revision_id"]
+            isOneToOne: true
+            referencedRelation: "content_revisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "content_regions_current_revision_fkey"
+            columns: ["current_revision_id"]
+            isOneToOne: true
+            referencedRelation: "published_content"
+            referencedColumns: ["revision_id"]
+          },
+          {
+            foreignKeyName: "content_regions_page_id_fkey"
+            columns: ["page_id"]
+            isOneToOne: false
+            referencedRelation: "pages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "content_regions_page_id_fkey"
+            columns: ["page_id"]
+            isOneToOne: false
+            referencedRelation: "published_content"
+            referencedColumns: ["page_id"]
+          },
+        ]
+      }
+      content_revisions: {
+        Row: {
+          change_note: string
+          created_at: string
+          created_by: string | null
+          data: Json
+          id: string
+          region_id: string
+          revision_number: number
+        }
+        Insert: {
+          change_note?: string
+          created_at?: string
+          created_by?: string | null
+          data: Json
+          id?: string
+          region_id: string
+          revision_number: number
+        }
+        Update: {
+          change_note?: string
+          created_at?: string
+          created_by?: string | null
+          data?: Json
+          id?: string
+          region_id?: string
+          revision_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_revisions_region_id_fkey"
+            columns: ["region_id"]
+            isOneToOne: false
+            referencedRelation: "content_regions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "content_revisions_region_id_fkey"
+            columns: ["region_id"]
+            isOneToOne: false
+            referencedRelation: "published_content"
+            referencedColumns: ["region_id"]
+          },
+        ]
+      }
+      pages: {
+        Row: {
+          created_at: string
+          id: string
+          is_published: boolean
+          nav_label: string
+          slug: string
+          sort_order: number
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_published?: boolean
+          nav_label: string
+          slug: string
+          sort_order?: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_published?: boolean
+          nav_label?: string
+          slug?: string
+          sort_order?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      published_content: {
+        Row: {
+          audience_tags: string[] | null
+          change_note: string | null
+          constraints: Json | null
+          data: Json | null
+          is_editable: boolean | null
+          kind: Database["public"]["Enums"]["content_region_kind"] | null
+          label: string | null
+          nav_label: string | null
+          page_id: string | null
+          page_slug: string | null
+          page_sort_order: number | null
+          page_title: string | null
+          region_id: string | null
+          region_key: string | null
+          region_sort_order: number | null
+          revision_created_at: string | null
+          revision_id: string | null
+          revision_number: number | null
+          schema_version: number | null
+        }
+        Relationships: []
+      }
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      asset_lifecycle: "draft" | "published" | "orphaned"
+      content_region_kind:
+        | "hero"
+        | "image"
+        | "metrics"
+        | "feature_grid"
+        | "section_intro"
+        | "pricing_plan"
+        | "policy_note"
+        | "faq_item"
+        | "cta"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {
+      asset_lifecycle: ["draft", "published", "orphaned"],
+      content_region_kind: [
+        "hero",
+        "image",
+        "metrics",
+        "feature_grid",
+        "section_intro",
+        "pricing_plan",
+        "policy_note",
+        "faq_item",
+        "cta",
+      ],
+    },
+  },
+} as const

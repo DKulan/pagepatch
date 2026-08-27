@@ -29,7 +29,7 @@ test("registers and executes the read-only WebMCP probe", async ({ page }) => {
     });
   });
 
-  await page.goto("/");
+  await page.goto("/dev/webmcp");
 
   await expect(page.getByTestId("webmcp-status")).toHaveText(
     "WebMCP probe registered",

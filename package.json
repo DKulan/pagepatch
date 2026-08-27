@@ -16,7 +16,9 @@
     "supabase:start": "supabase start",
     "supabase:stop": "supabase stop",
     "supabase:reset": "supabase db reset",
-    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+    "db:types": "node scripts/generate-database-types.mjs",
+    "assets:seed": "node scripts/generate-seed-assets.mjs",
+    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e && pnpm build"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.5",
@@ -24,6 +26,7 @@
     "next": "16.3.3",
     "react": "19.2.8",
     "react-dom": "19.2.8",
+    "sharp": "0.35.4",
     "zod": "4.4.3"
   },
   "devDependencies": {
@@ -40,6 +43,7 @@
     "jsdom": "30.0.1",
     "tailwindcss": "4.3.3",
     "typescript": "5.9.3",
+    "vite": "8.2.2",
     "vitest": "4.1.11"
   },
   "packageManager": "pnpm@10.33.0"

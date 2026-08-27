@@ -6,16 +6,17 @@ It is intentionally **not** a hosted CMS or arbitrary page builder. The applicat
 
 ## Current status
 
-The repository contains the completed Step 1 feasibility baseline:
+The repository contains the completed feasibility and published-content foundations (Steps 1–2):
 
-- Next.js 16.3.3, React 19.2.8, TypeScript, and Tailwind CSS
-- Official `@supabase/ssr` browser/server/proxy patterns
-- Local Supabase project managed by the Supabase CLI
-- Vitest and Playwright baselines
-- A feature-detected WebMCP probe with registration cleanup via `AbortSignal`
-- A temporary `probe_image_handoff` tool for testing whether ChatGPT can supply a site-readable reference for an image pasted into chat
+- Next.js 16.3.3, React 19.2.8, TypeScript, Tailwind CSS, Supabase, Vitest, and Playwright
+- A polished database-backed homepage, pricing page, and FAQ rendered through shared typed regions
+- Immutable content revisions, current-revision pointers, deterministic seed data, RLS, and a security-invoker published-content view
+- Separate new-monthly, annual, and existing-customer policy claims for the trial-change demo
+- A checked-in 1600×900/800×450 WebP hero asset and application-owned image-slot constraints
+- A feature-detected development-only WebMCP probe with registration cleanup via `AbortSignal`
+- A recorded ChatGPT attachment result and the selected same-site upload fallback
 
-The probe tools are read-only. Production content-mutation tools will only be registered after the server confirms an authenticated `author` role.
+The probe tools are read-only and confined to `/dev/webmcp` in development. Production content-mutation tools will only be registered after the server confirms an authenticated `author` role.
 
 ## Local setup
 
@@ -24,6 +25,7 @@ Prerequisites: Node 20+, pnpm 10+, Docker, and Supabase CLI 2+.
 ```bash
 pnpm install
 supabase start
+supabase db reset
 cp .env.example .env.local
 supabase status -o env
 ```
@@ -50,12 +52,12 @@ Open [http://localhost:3000](http://localhost:3000).
 ## Verification
 
 ```bash
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm test:e2e
-pnpm build
+supabase db reset
+pnpm db:types
+pnpm verify
 ```
+
+`pnpm verify` runs lint, generated-route type checking, unit/integration tests, Playwright, and a production build. `pnpm assets:seed` reproducibly regenerates the checked-in WebP fixture.
 
 Playwright injects a standards-shaped `document.modelContext` test double. Tests cover the draft `execute(input, { signal })` shape plus both compatibility shapes observed from ChatGPT: `execute(input)` and `execute(input, {})`. Registration still uses an `AbortSignal` for deterministic cleanup.
 
@@ -63,7 +65,7 @@ Playwright injects a standards-shaped `document.modelContext` test double. Tests
 
 Use the latest ChatGPT desktop app, a supported personal workspace, and a model with site tools enabled (current OpenAI guidance names GPT-5.6 Sol or Terra):
 
-1. Start PagePatch locally and open `http://localhost:3000` in ChatGPT's built-in browser.
+1. Start PagePatch locally and open `http://localhost:3000/dev/webmcp` in ChatGPT's built-in browser.
 2. Open **Site tools → Available site tools** in the address bar.
 3. Confirm `get_pagepatch_probe` and `probe_image_handoff` appear.
 4. Ask ChatGPT to invoke `get_pagepatch_probe`; expect structured JSON with `ok: true` and `transport: structured-json`.
@@ -84,6 +86,12 @@ Use the latest ChatGPT desktop app, a supported personal workspace, and a model 
 The August 2026 localhost test confirmed that ChatGPT could see an image pasted into its conversation but exposed no URL, path, ID, or attachment reference that could populate the required JSON tool argument. Task/session identifiers were available but were not image references. PagePatch will not invent a reference or serialize binary/base64 through tool JSON.
 
 PagePatch therefore uses the agreed deterministic fallback: the agent creates a short-lived upload intent, the author pastes/drops the same image on an authenticated PagePatch route, and that page uploads directly to private Supabase Storage. Subsequent WebMCP calls use only the resulting proposal ID.
+
+## Published content seam
+
+Public pages use a cookie-free Supabase client and fresh server rendering. `src/lib/content/repository.ts` reads the RLS-protected `published_content` view; `src/lib/content/map-published-content.ts` rejects malformed JSON; `src/lib/content/resolve-content.ts` creates the source seam that authenticated previews will extend later. Rendering never accepts HTML.
+
+The anonymous role may select published pages, regions, assets, and only each region's current revision. It receives no insert/update/delete policy. A database trigger rejects updates or deletes to revision history even for the administrative integration-test client.
 
 ## GitHub ownership
 
