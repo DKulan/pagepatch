@@ -206,6 +206,30 @@ export type Database = {
         }
         Relationships: []
       }
+      profiles: {
+        Row: {
+          created_at: string
+          display_name: string
+          role: Database["public"]["Enums"]["app_role"]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          display_name?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       published_content: {
@@ -237,6 +261,7 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
+      app_role: "visitor" | "author"
       asset_lifecycle: "draft" | "published" | "orphaned"
       content_region_kind:
         | "hero"
@@ -375,6 +400,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      app_role: ["visitor", "author"],
       asset_lifecycle: ["draft", "published", "orphaned"],
       content_region_kind: [
         "hero",

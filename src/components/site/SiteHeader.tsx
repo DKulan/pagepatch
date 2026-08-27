@@ -1,12 +1,27 @@
 import Link from "next/link";
 
+import type { Viewer } from "@/lib/auth/viewer";
 import type { PublishedNavigationItem } from "@/lib/content/repository";
 
 function routeForSlug(slug: PublishedNavigationItem["slug"]) {
   return slug === "home" ? "/" : `/${slug}`;
 }
 
-export function SiteHeader({ navigation }: { navigation: PublishedNavigationItem[] }) {
+export function SiteHeader({
+  navigation,
+  viewer,
+}: {
+  navigation: PublishedNavigationItem[];
+  viewer: Viewer | null;
+}) {
+  const accessHref = viewer?.role === "author" ? "/author" : "/login";
+  const accessLabel =
+    viewer?.role === "author"
+      ? "Author workspace"
+      : viewer
+        ? "Visitor session"
+        : "Author access";
+
   return (
     <header className="absolute inset-x-0 top-0 z-20 px-5 py-5 sm:px-8 lg:px-12">
       <div className="mx-auto flex max-w-7xl items-center justify-between rounded-full border border-white/10 bg-[#08140f]/75 px-4 py-3 shadow-xl shadow-black/10 backdrop-blur-xl sm:px-5">
@@ -57,10 +72,13 @@ export function SiteHeader({ navigation }: { navigation: PublishedNavigationItem
           </details>
 
           <Link
-            className="rounded-full border border-white/15 px-3 py-2 text-xs font-medium text-white transition hover:border-emerald-300/50 hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 sm:px-4 sm:text-sm"
-            href="/login"
+            className="flex items-center gap-2 rounded-full border border-white/15 px-3 py-2 text-xs font-medium text-white transition hover:border-emerald-300/50 hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 sm:px-4 sm:text-sm"
+            href={accessHref}
           >
-            Author access
+            {viewer?.role === "author" ? (
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-emerald-300" />
+            ) : null}
+            {accessLabel}
           </Link>
         </div>
       </div>

@@ -6,17 +6,21 @@ It is intentionally **not** a hosted CMS or arbitrary page builder. The applicat
 
 ## Current status
 
-The repository contains the completed feasibility and published-content foundations (Steps 1–2):
+The repository contains the completed feasibility, published-content, and authorization foundations (Steps 1–3):
 
 - Next.js 16.3.3, React 19.2.8, TypeScript, Tailwind CSS, Supabase, Vitest, and Playwright
 - A polished database-backed homepage, pricing page, and FAQ rendered through shared typed regions
 - Immutable content revisions, current-revision pointers, deterministic seed data, RLS, and a security-invoker published-content view
 - Separate new-monthly, annual, and existing-customer policy claims for the trial-change demo
 - A checked-in 1600×900/800×450 WebP hero asset and application-owned image-slot constraints
+- Supabase email/password sessions with application-owned `visitor` and `author` profiles
+- Private Storage policies scoped to an authenticated author's own object prefix
+- Same-origin/content-type guards and server reauthorization for WebMCP endpoints
+- A server-gated author tool bridge whose retained calls fail after logout
 - A feature-detected development-only WebMCP probe with registration cleanup via `AbortSignal`
 - A recorded ChatGPT attachment result and the selected same-site upload fallback
 
-The probe tools are read-only and confined to `/dev/webmcp` in development. Production content-mutation tools will only be registered after the server confirms an authenticated `author` role.
+The feasibility probe is confined to `/dev/webmcp` in development. Signed-out and `visitor` sessions register no author tools. A verified author currently receives the read-only `get_author_session` tool; the next vertical slice adds operational draft tools.
 
 ## Local setup
 
@@ -25,9 +29,14 @@ Prerequisites: Node 20+, pnpm 10+, Docker, and Supabase CLI 2+.
 ```bash
 pnpm install
 supabase start
-supabase db reset
 cp .env.example .env.local
 supabase status -o env
+```
+
+Populate `.env.local`, including dedicated local author/visitor credentials, then run:
+
+```bash
+pnpm supabase:reset
 ```
 
 Populate `.env.local` from the local status output:
@@ -39,7 +48,7 @@ SUPABASE_SECRET_KEY=<SECRET_KEY>
 NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3000
 ```
 
-Never commit `.env.local` or a hosted Supabase secret key.
+Never commit `.env.local`, demo passwords, or a hosted Supabase secret key. `pnpm supabase:reset` applies migrations, regenerates database types, and idempotently creates the two non-production test users.
 
 Start the app:
 
@@ -86,6 +95,16 @@ Use the latest ChatGPT desktop app, a supported personal workspace, and a model 
 The August 2026 localhost test confirmed that ChatGPT could see an image pasted into its conversation but exposed no URL, path, ID, or attachment reference that could populate the required JSON tool argument. Task/session identifiers were available but were not image references. PagePatch will not invent a reference or serialize binary/base64 through tool JSON.
 
 PagePatch therefore uses the agreed deterministic fallback: the agent creates a short-lived upload intent, the author pastes/drops the same image on an authenticated PagePatch route, and that page uploads directly to private Supabase Storage. Subsequent WebMCP calls use only the resulting proposal ID.
+
+## Authentication and authorization
+
+Supabase proves identity; `public.profiles.role` is the authoritative application role. Users may read only their own profile and cannot promote themselves. Every protected endpoint calls `requireAuthor()` again before doing work; dynamic tool registration is never treated as the security boundary.
+
+- Anonymous: public published content only; no author tool registration
+- `visitor`: authenticated but still no author tools or private draft access
+- `author`: receives the author bridge and access to author-owned private Storage paths
+
+`POST /api/webmcp/author-probe` demonstrates the complete boundary: valid author session, same origin, and JSON content type are all required. Preview and asset placeholders already return 401/403/404 correctly so later slices cannot accidentally start public.
 
 ## Published content seam
 

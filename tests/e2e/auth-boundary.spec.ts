@@ -1,0 +1,192 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const authorEmail = process.env.DEMO_AUTHOR_EMAIL!;
+const authorPassword = process.env.DEMO_AUTHOR_PASSWORD!;
+const visitorEmail = process.env.DEMO_VISITOR_EMAIL!;
+const visitorPassword = process.env.DEMO_VISITOR_PASSWORD!;
+
+async function installToolCapture(page: Page) {
+  await page.addInitScript(() => {
+    const tools = new Map<string, unknown>();
+    Object.defineProperty(window, "__pagepatchAuthorTools", {
+      configurable: true,
+      value: tools,
+    });
+    Object.defineProperty(Document.prototype, "modelContext", {
+      configurable: true,
+      get() {
+        return {
+          async registerTool(
+            tool: { name: string },
+            options?: { signal?: AbortSignal },
+          ) {
+            tools.set(tool.name, tool);
+            options?.signal?.addEventListener(
+              "abort",
+              () => tools.delete(tool.name),
+              { once: true },
+            );
+          },
+        };
+      },
+    });
+  });
+}
+
+async function login(page: Page, email: string, password: string) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Continue as author" }).click();
+}
+
+test("anonymous visitors have no author tools or private access", async ({
+  page,
+}) => {
+  await installToolCapture(page);
+  await page.goto("/");
+
+  expect(
+    await page.evaluate(
+      () =>
+        (
+          window as typeof window & { __pagepatchAuthorTools: Map<string, unknown> }
+        ).__pagepatchAuthorTools.size,
+    ),
+  ).toBe(0);
+
+  const probe = await page.evaluate(async () => {
+    const response = await fetch("/api/webmcp/author-probe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    return { status: response.status, body: await response.json() };
+  });
+  expect(probe).toMatchObject({
+    status: 401,
+    body: { error: { code: "UNAUTHENTICATED" } },
+  });
+
+  const asset = await page.request.get(
+    "/api/assets/aa000000-0000-4000-8000-000000000001",
+  );
+  expect(asset.status()).toBe(401);
+
+  await page.goto("/preview/00000000-0000-4000-8000-000000000001");
+  await expect(page).toHaveURL(/\/login\?next=/);
+});
+
+test("visitor sessions remain unable to discover or invoke author tools", async ({
+  page,
+}) => {
+  await installToolCapture(page);
+  await login(page, visitorEmail, visitorPassword);
+
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("link", { name: "Visitor session" })).toBeVisible();
+  expect(
+    await page.evaluate(
+      () =>
+        (
+          window as typeof window & { __pagepatchAuthorTools: Map<string, unknown> }
+        ).__pagepatchAuthorTools.size,
+    ),
+  ).toBe(0);
+
+  const probe = await page.evaluate(async () => {
+    const response = await fetch("/api/webmcp/author-probe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    return { status: response.status, body: await response.json() };
+  });
+  expect(probe).toMatchObject({
+    status: 403,
+    body: { error: { code: "FORBIDDEN" } },
+  });
+
+  const asset = await page.request.get(
+    "/api/assets/aa000000-0000-4000-8000-000000000001",
+  );
+  expect(asset.status()).toBe(403);
+
+  const preview = await page.request.get(
+    "/preview/00000000-0000-4000-8000-000000000001",
+  );
+  expect(preview.status()).toBe(404);
+});
+
+test("author tools use the live session and retained calls fail after logout", async ({
+  page,
+}) => {
+  await installToolCapture(page);
+  await login(page, authorEmail, authorPassword);
+
+  await expect(page).toHaveURL("/author");
+  await expect(page.getByTestId("author-tool-status")).toContainText(
+    "Author tool active",
+  );
+
+  const toolResult = await page.evaluate(async () => {
+    const tools = (
+      window as typeof window & {
+        __pagepatchAuthorTools: Map<
+          string,
+          { execute: (input: object, options?: object) => Promise<unknown> }
+        >;
+      }
+    ).__pagepatchAuthorTools;
+    const tool = tools.get("get_author_session");
+    if (!tool) throw new Error("Author session tool was not registered");
+    return tool.execute({}, {});
+  });
+  expect(toolResult).toMatchObject({
+    ok: true,
+    role: "author",
+    capability: "draft-only",
+  });
+
+  const wrongOrigin = await page.request.post("/api/webmcp/author-probe", {
+    headers: {
+      Origin: "https://evil.example",
+      "Content-Type": "application/json",
+    },
+    data: {},
+  });
+  expect(wrongOrigin.status()).toBe(403);
+  expect(await wrongOrigin.json()).toMatchObject({
+    error: { code: "INVALID_ORIGIN" },
+  });
+
+  const wrongContentType = await page.evaluate(async () => {
+    const response = await fetch("/api/webmcp/author-probe", {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body: "{}",
+    });
+    return { status: response.status, body: await response.json() };
+  });
+  expect(wrongContentType).toMatchObject({
+    status: 403,
+    body: { error: { code: "INVALID_CONTENT_TYPE" } },
+  });
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByTestId("author-tool-status")).toHaveCount(0);
+
+  const staleCall = await page.evaluate(async () => {
+    const response = await fetch("/api/webmcp/author-probe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    return { status: response.status, body: await response.json() };
+  });
+  expect(staleCall).toMatchObject({
+    status: 401,
+    body: { error: { code: "UNAUTHENTICATED" } },
+  });
+});

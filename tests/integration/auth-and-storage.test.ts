@@ -1,0 +1,127 @@
+// @vitest-environment node
+
+import { createClient } from "@supabase/supabase-js";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import type { Database } from "@/types/database";
+
+const required = {
+  url: process.env.NEXT_PUBLIC_SUPABASE_URL,
+  publishableKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+  secretKey: process.env.SUPABASE_SECRET_KEY,
+  authorEmail: process.env.DEMO_AUTHOR_EMAIL,
+  authorPassword: process.env.DEMO_AUTHOR_PASSWORD,
+  visitorEmail: process.env.DEMO_VISITOR_EMAIL,
+  visitorPassword: process.env.DEMO_VISITOR_PASSWORD,
+};
+
+if (Object.values(required).some((value) => !value)) {
+  throw new Error("Local Supabase and demo-account environment is required");
+}
+
+const config = {
+  auth: {
+    autoRefreshToken: false,
+    detectSessionInUrl: false,
+    persistSession: false,
+  },
+} as const;
+const anonymous = createClient<Database>(required.url!, required.publishableKey!, config);
+const author = createClient<Database>(required.url!, required.publishableKey!, config);
+const visitor = createClient<Database>(required.url!, required.publishableKey!, config);
+const admin = createClient<Database>(required.url!, required.secretKey!, config);
+
+let authorId: string;
+let visitorId: string;
+
+beforeAll(async () => {
+  const authorResult = await author.auth.signInWithPassword({
+    email: required.authorEmail!,
+    password: required.authorPassword!,
+  });
+  const visitorResult = await visitor.auth.signInWithPassword({
+    email: required.visitorEmail!,
+    password: required.visitorPassword!,
+  });
+
+  if (authorResult.error) throw authorResult.error;
+  if (visitorResult.error) throw visitorResult.error;
+  authorId = authorResult.data.user.id;
+  visitorId = visitorResult.data.user.id;
+});
+
+describe("application roles", () => {
+  it("seeds authoritative author and visitor profiles", async () => {
+    const { data, error } = await admin
+      .from("profiles")
+      .select("user_id, role")
+      .in("user_id", [authorId, visitorId]);
+
+    expect(error).toBeNull();
+    expect(data).toEqual(
+      expect.arrayContaining([
+        { user_id: authorId, role: "author" },
+        { user_id: visitorId, role: "visitor" },
+      ]),
+    );
+  });
+
+  it("does not let a visitor promote their own profile", async () => {
+    const mutation = await visitor
+      .from("profiles")
+      .update({ role: "author" })
+      .eq("user_id", visitorId)
+      .select("role");
+    const current = await visitor
+      .from("profiles")
+      .select("role")
+      .eq("user_id", visitorId)
+      .single();
+
+    expect(mutation.error).toBeNull();
+    expect(mutation.data).toEqual([]);
+    expect(current.data?.role).toBe("visitor");
+  });
+
+  it("limits profile reads to the signed-in user", async () => {
+    const { data, error } = await author
+      .from("profiles")
+      .select("user_id")
+      .eq("user_id", visitorId);
+
+    expect(error).toBeNull();
+    expect(data).toEqual([]);
+  });
+});
+
+describe("private asset storage policies", () => {
+  it("allows an author-owned path and blocks visitor/cross-user paths", async () => {
+    const marker = crypto.randomUUID();
+    const authorPath = `${authorId}/policy-test/${marker}.png`;
+    const visitorPath = `${visitorId}/policy-test/${marker}.png`;
+    const bytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+
+    const ownUpload = await author.storage
+      .from("pagepatch-assets")
+      .upload(authorPath, bytes, { contentType: "image/png" });
+    const crossUserUpload = await author.storage
+      .from("pagepatch-assets")
+      .upload(visitorPath, bytes, { contentType: "image/png" });
+    const visitorUpload = await visitor.storage
+      .from("pagepatch-assets")
+      .upload(visitorPath, bytes, { contentType: "image/png" });
+    const anonymousRead = await anonymous.storage
+      .from("pagepatch-assets")
+      .download(authorPath);
+
+    expect(ownUpload.error).toBeNull();
+    expect(crossUserUpload.error).not.toBeNull();
+    expect(visitorUpload.error).not.toBeNull();
+    expect(anonymousRead.error).not.toBeNull();
+
+    const cleanup = await author.storage
+      .from("pagepatch-assets")
+      .remove([authorPath]);
+    expect(cleanup.error).toBeNull();
+  });
+});

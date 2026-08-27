@@ -1,4 +1,12 @@
+import { loadEnvFile } from "node:process";
+
 import { defineConfig, devices } from "@playwright/test";
+
+try {
+  loadEnvFile(".env.local");
+} catch {
+  // CI and hosted smoke tests may inject environment variables directly.
+}
 
 export default defineConfig({
   testDir: "./tests/e2e",
