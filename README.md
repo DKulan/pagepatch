@@ -4,9 +4,13 @@ PagePatch is a WebMCP proof of concept where an authenticated author can let an 
 
 It is intentionally **not** a hosted CMS or arbitrary page builder. The application owns authentication, schemas, content revisions, image policy, drafts, rendering, approval, and audit history.
 
-## Current status
+## Live proof of concept
 
-The repository contains the completed product implementation through WebMCP lifecycle and author UX (Steps 1–8):
+- Production: [pagepatch.vercel.app](https://pagepatch.vercel.app)
+- Source: [github.com/DKulan/pagepatch](https://github.com/DKulan/pagepatch)
+- Dedicated judge credentials are supplied only in the private Devpost testing instructions.
+
+The deployed proof of concept includes:
 
 - Next.js 16.3.3, React 19.2.8, TypeScript, Tailwind CSS, Supabase, Vitest, and Playwright
 - A polished database-backed homepage, pricing page, and FAQ rendered through shared typed regions
@@ -167,9 +171,16 @@ Every route receives a CSP plus referrer, permissions, framing, and MIME-sniffin
 
 Automated coverage includes authorization/RLS, forged and retained calls, revisions and transaction races, validation and claim-copy contradictions, private previews, publication/rejection/restore, signed image upload races and cleanup, MIME/pixel/metadata safety, responsive overflow across public/login/author/upload/preview/receipt states, production headers, and serious/critical WCAG A/AA checks. The complete agent workflow runs in Chromium (matching the target built-in browser), while the public responsive site also runs in Firefox. Production dependencies currently report no known audit vulnerabilities. The build fails if an actual Supabase secret or demo password appears in `.next/static`.
 
-## GitHub ownership
+Additional material:
 
-The intended public repository owner is the personal GitHub account [`DKulan`](https://github.com/DKulan). Repository-local commits use Daniel Knight's personal Git identity.
+- [`docs/security-model.md`](docs/security-model.md) — trust boundaries and deliberate POC limitations
+- [`docs/demo-script.md`](docs/demo-script.md) — rehearsed under-three-minute recording
+- [`docs/devpost-submission.md`](docs/devpost-submission.md) — paste-ready submission narrative
+- [`docs/devpost-testing.md`](docs/devpost-testing.md) — credential-free private testing template
+
+## Repository ownership
+
+The public repository belongs to the personal GitHub account [`DKulan`](https://github.com/DKulan). Repository-local commits use Daniel Knight's personal Git identity.
 
 ## License
 

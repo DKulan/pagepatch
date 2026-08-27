@@ -79,8 +79,8 @@ describe("published content RLS", () => {
       .eq("slug", "home")
       .single();
 
-    expect(mutation.error).toBeNull();
-    expect(mutation.data).toEqual([]);
+    expect(mutation.error?.code).toBe("42501");
+    expect(mutation.data).toBeNull();
     expect(current.data?.title).toBe("PagePatch");
   });
 

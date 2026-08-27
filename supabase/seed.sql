@@ -1,7 +1,7 @@
 begin;
 set constraints all deferred;
 
-truncate table public.content_revisions, public.content_regions, public.assets, public.pages cascade;
+truncate table public.changesets, public.content_revisions, public.content_regions, public.assets, public.pages cascade;
 
 insert into public.pages (id, slug, title, nav_label, sort_order)
 values
