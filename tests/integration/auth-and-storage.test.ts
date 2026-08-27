@@ -92,6 +92,47 @@ describe("application roles", () => {
     expect(error).toBeNull();
     expect(data).toEqual([]);
   });
+
+  it("does not grant direct draft-table mutation to browser clients", async () => {
+    const result = await author.from("changesets").insert({
+      owner_id: authorId,
+      title: "Bypass attempt",
+      summary: "Must go through the validated same-origin server endpoint",
+    });
+
+    expect(result.error).not.toBeNull();
+  });
+
+  it("limits persisted draft reads to the owning author", async () => {
+    const created = await admin
+      .from("changesets")
+      .insert({
+        owner_id: authorId,
+        title: `RLS fixture ${crypto.randomUUID()}`,
+        summary: "Ownership visibility test",
+      })
+      .select("id")
+      .single();
+    if (created.error || !created.data) throw created.error;
+
+    const authorRead = await author
+      .from("changesets")
+      .select("id")
+      .eq("id", created.data.id);
+    const visitorRead = await visitor
+      .from("changesets")
+      .select("id")
+      .eq("id", created.data.id);
+
+    expect(authorRead.data).toEqual([{ id: created.data.id }]);
+    expect(visitorRead.data).toEqual([]);
+
+    const cleanup = await admin
+      .from("changesets")
+      .delete()
+      .eq("id", created.data.id);
+    expect(cleanup.error).toBeNull();
+  });
 });
 
 describe("private asset storage policies", () => {

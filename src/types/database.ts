@@ -51,6 +51,110 @@ export type Database = {
         }
         Relationships: []
       }
+      changeset_items: {
+        Row: {
+          base_revision_id: string
+          changeset_id: string
+          created_at: string
+          id: string
+          item_version: number
+          proposed_data: Json
+          region_id: string
+          updated_at: string
+        }
+        Insert: {
+          base_revision_id: string
+          changeset_id: string
+          created_at?: string
+          id?: string
+          item_version?: number
+          proposed_data: Json
+          region_id: string
+          updated_at?: string
+        }
+        Update: {
+          base_revision_id?: string
+          changeset_id?: string
+          created_at?: string
+          id?: string
+          item_version?: number
+          proposed_data?: Json
+          region_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "changeset_items_base_revision_id_region_id_fkey"
+            columns: ["base_revision_id", "region_id"]
+            isOneToOne: false
+            referencedRelation: "content_revisions"
+            referencedColumns: ["id", "region_id"]
+          },
+          {
+            foreignKeyName: "changeset_items_changeset_id_fkey"
+            columns: ["changeset_id"]
+            isOneToOne: false
+            referencedRelation: "changesets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "changeset_items_region_id_fkey"
+            columns: ["region_id"]
+            isOneToOne: false
+            referencedRelation: "content_regions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "changeset_items_region_id_fkey"
+            columns: ["region_id"]
+            isOneToOne: false
+            referencedRelation: "published_content"
+            referencedColumns: ["region_id"]
+          },
+        ]
+      }
+      changesets: {
+        Row: {
+          created_at: string
+          id: string
+          owner_id: string
+          published_at: string | null
+          rejected_at: string | null
+          status: Database["public"]["Enums"]["changeset_status"]
+          summary: string
+          title: string
+          updated_at: string
+          validated_at: string | null
+          validation_result: Json | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          owner_id: string
+          published_at?: string | null
+          rejected_at?: string | null
+          status?: Database["public"]["Enums"]["changeset_status"]
+          summary?: string
+          title: string
+          updated_at?: string
+          validated_at?: string | null
+          validation_result?: Json | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          owner_id?: string
+          published_at?: string | null
+          rejected_at?: string | null
+          status?: Database["public"]["Enums"]["changeset_status"]
+          summary?: string
+          title?: string
+          updated_at?: string
+          validated_at?: string | null
+          validation_result?: Json | null
+        }
+        Relationships: []
+      }
       content_regions: {
         Row: {
           audience_tags: string[]
@@ -263,6 +367,7 @@ export type Database = {
     Enums: {
       app_role: "visitor" | "author"
       asset_lifecycle: "draft" | "published" | "orphaned"
+      changeset_status: "draft" | "ready" | "published" | "rejected"
       content_region_kind:
         | "hero"
         | "image"
@@ -402,6 +507,7 @@ export const Constants = {
     Enums: {
       app_role: ["visitor", "author"],
       asset_lifecycle: ["draft", "published", "orphaned"],
+      changeset_status: ["draft", "ready", "published", "rejected"],
       content_region_kind: [
         "hero",
         "image",

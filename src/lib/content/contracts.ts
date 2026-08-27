@@ -14,6 +14,7 @@ export const contentRegionKindSchema = z.enum([
   "faq_item",
   "cta",
 ]);
+export type ContentRegionKind = z.infer<typeof contentRegionKindSchema>;
 
 export const audienceSchema = z.enum([
   "new_monthly",
@@ -220,6 +221,47 @@ export const publishedAssetSchema = z
   .strict();
 export type PublishedAsset = z.infer<typeof publishedAssetSchema>;
 
+export type StructuredRegionData =
+  | z.infer<typeof heroDataSchema>
+  | z.infer<typeof imageDataSchema>
+  | z.infer<typeof metricsDataSchema>
+  | z.infer<typeof featureGridDataSchema>
+  | z.infer<typeof sectionIntroDataSchema>
+  | z.infer<typeof pricingPlanDataSchema>
+  | z.infer<typeof policyNoteDataSchema>
+  | z.infer<typeof faqItemDataSchema>
+  | z.infer<typeof ctaDataSchema>;
+
+export function parseRegionData(
+  kind: ContentRegionKind,
+  input: unknown,
+): StructuredRegionData {
+  switch (kind) {
+    case "hero":
+      return heroDataSchema.parse(input);
+    case "image":
+      return imageDataSchema.parse(input);
+    case "metrics":
+      return metricsDataSchema.parse(input);
+    case "feature_grid":
+      return featureGridDataSchema.parse(input);
+    case "section_intro":
+      return sectionIntroDataSchema.parse(input);
+    case "pricing_plan":
+      return pricingPlanDataSchema.parse(input);
+    case "policy_note":
+      return policyNoteDataSchema.parse(input);
+    case "faq_item":
+      return faqItemDataSchema.parse(input);
+    case "cta":
+      return ctaDataSchema.parse(input);
+    default: {
+      const exhaustive: never = kind;
+      return exhaustive;
+    }
+  }
+}
+
 const regionBase = {
   id: z.uuid(),
   key: z.string().regex(/^[a-z0-9]+(?:[._-][a-z0-9]+)*$/),
@@ -281,7 +323,6 @@ export const publishedRegionSchema = z.discriminatedUnion("kind", [
 ]);
 
 export type PublishedRegion = z.infer<typeof publishedRegionSchema>;
-export type ContentRegionKind = PublishedRegion["kind"];
 
 export const publishedPageSchema = z
   .object({

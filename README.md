@@ -6,7 +6,7 @@ It is intentionally **not** a hosted CMS or arbitrary page builder. The applicat
 
 ## Current status
 
-The repository contains the completed feasibility, published-content, and authorization foundations (Steps 1–3):
+The repository contains the completed feasibility, published-content, authorization, and text-drafting foundations (Steps 1–4):
 
 - Next.js 16.3.3, React 19.2.8, TypeScript, Tailwind CSS, Supabase, Vitest, and Playwright
 - A polished database-backed homepage, pricing page, and FAQ rendered through shared typed regions
@@ -20,7 +20,15 @@ The repository contains the completed feasibility, published-content, and author
 - A feature-detected development-only WebMCP probe with registration cleanup via `AbortSignal`
 - A recorded ChatGPT attachment result and the selected same-site upload fallback
 
-The feasibility probe is confined to `/dev/webmcp` in development. Signed-out and `visitor` sessions register no author tools. A verified author currently receives the read-only `get_author_session` tool; the next vertical slice adds operational draft tools.
+The feasibility probe is confined to `/dev/webmcp` in development. Signed-out and `visitor` sessions register no author tools. A verified author receives five operational site tools:
+
+- `get_author_session`
+- `list_editable_regions`
+- `get_content_constraints`
+- `create_changeset`
+- `edit_content`
+
+The two mutation tools are draft-only. There is intentionally no publish tool.
 
 ## Local setup
 
@@ -104,7 +112,15 @@ Supabase proves identity; `public.profiles.role` is the authoritative applicatio
 - `visitor`: authenticated but still no author tools or private draft access
 - `author`: receives the author bridge and access to author-owned private Storage paths
 
-`POST /api/webmcp/author-probe` demonstrates the complete boundary: valid author session, same origin, and JSON content type are all required. Preview and asset placeholders already return 401/403/404 correctly so later slices cannot accidentally start public.
+Every `/api/webmcp/*` operation requires a valid author session, same origin, JSON content type, a bounded body, and schema-valid input. Preview and asset placeholders already return 401/403/404 correctly so later slices cannot accidentally start public.
+
+Browser clients receive read-only RLS access to owned drafts but no direct insert/update/delete privilege. Draft mutation goes through the same-origin server layer, which validates region schemas, editable fields, field budgets, protected audiences, ownership, state, and the expected immutable revision before using its server-only database client.
+
+## Draft editing seam
+
+`create_changeset` persists an author-owned `draft`. `edit_content` shallow-merges validated top-level fields into a full structured proposal pinned to `base_revision_id`; nested objects must be supplied whole. Repeated edits build on the existing proposal, survive reloads, and appear in `/author`. Each item carries a monotonic `item_version`, and compare-and-swap writes turn simultaneous updates or first inserts into one success plus one explicit conflict rather than silent data loss. The published pointer never moves, so `/`, `/pricing`, and `/faq` remain unchanged until the later website approval flow.
+
+Protected annual/existing-customer regions reject editing, stale revision IDs return `REVISION_CONFLICT`, images are routed to the dedicated later workflow, and malformed/arbitrary fields return stable errors.
 
 ## Published content seam
 

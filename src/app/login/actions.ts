@@ -54,7 +54,7 @@ export async function loginAction(
     : { data: null };
 
   if (!user || !profile) {
-    await client.auth.signOut();
+    await client.auth.signOut({ scope: "local" });
     return { message: "This account is not configured for PagePatch." };
   }
 
@@ -69,7 +69,7 @@ export async function loginAction(
 
 export async function logoutAction() {
   const client = await createClient();
-  await client.auth.signOut();
+  await client.auth.signOut({ scope: "local" });
   revalidatePath("/", "layout");
   redirect("/");
 }

@@ -1,30 +1,44 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+
+import { AUTHOR_TOOL_DEFINITIONS } from "@/lib/webmcp/tool-definitions";
 
 type BridgeStatus = "registering" | "ready" | "unsupported" | "error";
 
-async function callAuthorProbe(signal?: AbortSignal) {
-  const response = await fetch("/api/webmcp/author-probe", {
+type ToolResult = {
+  ok: boolean;
+  error?: { code?: string; message?: string };
+  [key: string]: unknown;
+};
+
+async function callAuthorTool(
+  endpoint: string,
+  input: Record<string, unknown>,
+  signal?: AbortSignal,
+) {
+  const response = await fetch(endpoint, {
     method: "POST",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
-    body: "{}",
+    body: JSON.stringify(input),
     signal,
   });
-  const result = (await response.json()) as {
-    ok: boolean;
-    error?: { code?: string; message?: string };
-  };
+  const result = (await response.json()) as ToolResult;
 
   if (!response.ok || !result.ok) {
-    throw new Error(result.error?.code ?? `HTTP_${response.status}`);
+    const code = result.error?.code ?? `HTTP_${response.status}`;
+    throw new Error(
+      result.error?.message ? `${code}: ${result.error.message}` : code,
+    );
   }
 
   return result;
 }
 
 export function AuthorToolBridge({ displayName }: { displayName: string }) {
+  const router = useRouter();
   const [status, setStatus] = useState<BridgeStatus>("registering");
 
   useEffect(() => {
@@ -42,34 +56,39 @@ export function AuthorToolBridge({ displayName }: { displayName: string }) {
     }
 
     const lifecycle = new AbortController();
-
-    void modelContext
-      .registerTool(
+    const registrations = AUTHOR_TOOL_DEFINITIONS.map((definition) =>
+      modelContext.registerTool(
         {
-          name: "get_author_session",
-          title: "Check PagePatch author access",
-          description:
-            "Verify that the current PagePatch browser session has the author role. This tool reads access state and never changes content.",
-          inputSchema: {
-            type: "object",
-            properties: {},
-            additionalProperties: false,
-          },
+          name: definition.name,
+          title: definition.title,
+          description: definition.description,
+          inputSchema: definition.inputSchema,
           annotations: {
-            readOnlyHint: true,
-            untrustedContentHint: false,
+            readOnlyHint: definition.readOnly,
+            untrustedContentHint: definition.untrustedContent,
           },
-          execute: async (_input, options) =>
-            callAuthorProbe(options?.signal),
+          execute: async (input, options) => {
+            const result = await callAuthorTool(
+              definition.endpoint,
+              input,
+              options?.signal,
+            );
+            if (definition.refreshAfter) router.refresh();
+            return result;
+          },
         },
         { signal: lifecycle.signal },
-      )
+      ),
+    );
+
+    void Promise.all(registrations)
       .then(() => {
         if (active) setStatus("ready");
       })
       .catch((error: unknown) => {
         if (!active || lifecycle.signal.aborted) return;
         console.error("Author WebMCP registration failed", error);
+        lifecycle.abort(error);
         setStatus("error");
       });
 
@@ -77,7 +96,7 @@ export function AuthorToolBridge({ displayName }: { displayName: string }) {
       active = false;
       lifecycle.abort();
     };
-  }, []);
+  }, [router]);
 
   return (
     <aside
@@ -98,12 +117,12 @@ export function AuthorToolBridge({ displayName }: { displayName: string }) {
       <span className="font-medium">{displayName}</span>
       <span className="text-slate-400">
         {status === "ready"
-          ? "Author tool active"
+          ? `${AUTHOR_TOOL_DEFINITIONS.length} author tools active`
           : status === "unsupported"
             ? "Site tools unavailable"
             : status === "error"
               ? "Tool registration failed"
-              : "Registering site tool"}
+              : "Registering site tools"}
       </span>
     </aside>
   );

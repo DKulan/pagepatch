@@ -68,6 +68,19 @@ test("anonymous visitors have no author tools or private access", async ({
     body: { error: { code: "UNAUTHENTICATED" } },
   });
 
+  const forgedDraft = await page.evaluate(async () => {
+    const response = await fetch("/api/webmcp/changesets", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "Forged anonymous draft" }),
+    });
+    return { status: response.status, body: await response.json() };
+  });
+  expect(forgedDraft).toMatchObject({
+    status: 401,
+    body: { error: { code: "UNAUTHENTICATED" } },
+  });
+
   const asset = await page.request.get(
     "/api/assets/aa000000-0000-4000-8000-000000000001",
   );
@@ -107,6 +120,19 @@ test("visitor sessions remain unable to discover or invoke author tools", async 
     body: { error: { code: "FORBIDDEN" } },
   });
 
+  const forgedDraft = await page.evaluate(async () => {
+    const response = await fetch("/api/webmcp/changesets", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "Forged visitor draft" }),
+    });
+    return { status: response.status, body: await response.json() };
+  });
+  expect(forgedDraft).toMatchObject({
+    status: 403,
+    body: { error: { code: "FORBIDDEN" } },
+  });
+
   const asset = await page.request.get(
     "/api/assets/aa000000-0000-4000-8000-000000000001",
   );
@@ -126,8 +152,23 @@ test("author tools use the live session and retained calls fail after logout", a
 
   await expect(page).toHaveURL("/author");
   await expect(page.getByTestId("author-tool-status")).toContainText(
-    "Author tool active",
+    "5 author tools active",
   );
+
+  const registeredNames = await page.evaluate(() =>
+    [...(
+      window as typeof window & {
+        __pagepatchAuthorTools: Map<string, unknown>;
+      }
+    ).__pagepatchAuthorTools.keys()].sort(),
+  );
+  expect(registeredNames).toEqual([
+    "create_changeset",
+    "edit_content",
+    "get_author_session",
+    "get_content_constraints",
+    "list_editable_regions",
+  ]);
 
   const toolResult = await page.evaluate(async () => {
     const tools = (
