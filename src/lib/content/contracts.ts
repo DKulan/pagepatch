@@ -188,7 +188,19 @@ export const contentConstraintsSchema = z
   .object({
     editableFields: z.array(z.string().min(1)).min(1),
     maxLengths: z.record(z.string(), z.number().int().positive()).optional(),
-    requiredClaims: z.array(z.string().min(1)).optional(),
+    requiredClaims: z
+      .array(z.string().regex(/^[a-z][a-z0-9_]*:[a-z][a-z0-9_]*$/))
+      .optional(),
+    claimTextBindings: z
+      .array(
+        z
+          .object({
+            claim: z.string().regex(/^[a-z][a-z0-9_]*:[a-z][a-z0-9_]*$/),
+            fields: z.array(z.string().min(1)).min(1),
+          })
+          .strict(),
+      )
+      .optional(),
     protectedAudience: z.boolean().optional(),
     minItems: z.number().int().positive().optional(),
     maxItems: z.number().int().positive().optional(),
@@ -338,6 +350,7 @@ export const publishedPageSchema = z
 export type PublishedPage = z.infer<typeof publishedPageSchema>;
 
 export type ResolvedPage = PublishedPage & {
-  source: "published";
+  source: "published" | "changeset";
+  changesetId?: string;
   regionsByKey: ReadonlyMap<string, PublishedRegion>;
 };

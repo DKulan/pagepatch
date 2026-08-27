@@ -52,10 +52,15 @@ describe("published content RLS", () => {
     expect(anonymousResult.error).toBeNull();
     expect(anonymousResult.data).toEqual([{ revision_number: 2 }]);
     expect(adminResult.error).toBeNull();
-    expect(adminResult.data).toEqual([
-      { revision_number: 1 },
-      { revision_number: 2 },
-    ]);
+    expect(adminResult.data).toEqual(
+      expect.arrayContaining([
+        { revision_number: 1 },
+        { revision_number: 2 },
+      ]),
+    );
+    expect(adminResult.data!.length).toBeGreaterThan(
+      anonymousResult.data!.length,
+    );
   });
 
   it("allows no anonymous content mutation", async () => {

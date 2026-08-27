@@ -152,7 +152,7 @@ test("author tools use the live session and retained calls fail after logout", a
 
   await expect(page).toHaveURL("/author");
   await expect(page.getByTestId("author-tool-status")).toContainText(
-    "5 author tools active",
+    "7 author tools active",
   );
 
   const registeredNames = await page.evaluate(() =>
@@ -164,10 +164,12 @@ test("author tools use the live session and retained calls fail after logout", a
   );
   expect(registeredNames).toEqual([
     "create_changeset",
+    "create_preview",
     "edit_content",
     "get_author_session",
     "get_content_constraints",
     "list_editable_regions",
+    "validate_changeset",
   ]);
 
   const toolResult = await page.evaluate(async () => {

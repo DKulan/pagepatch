@@ -6,7 +6,7 @@ It is intentionally **not** a hosted CMS or arbitrary page builder. The applicat
 
 ## Current status
 
-The repository contains the completed feasibility, published-content, authorization, and text-drafting foundations (Steps 1–4):
+The repository contains the completed feasibility, published-content, authorization, drafting, validation, and exact-preview foundations (Steps 1–5):
 
 - Next.js 16.3.3, React 19.2.8, TypeScript, Tailwind CSS, Supabase, Vitest, and Playwright
 - A polished database-backed homepage, pricing page, and FAQ rendered through shared typed regions
@@ -27,8 +27,10 @@ The feasibility probe is confined to `/dev/webmcp` in development. Signed-out an
 - `get_content_constraints`
 - `create_changeset`
 - `edit_content`
+- `validate_changeset`
+- `create_preview`
 
-The two mutation tools are draft-only. There is intentionally no publish tool.
+The mutation tools are draft/state-transition only. There is intentionally no publish tool.
 
 ## Local setup
 
@@ -118,9 +120,23 @@ Browser clients receive read-only RLS access to owned drafts but no direct inser
 
 ## Draft editing seam
 
-`create_changeset` persists an author-owned `draft`. `edit_content` shallow-merges validated top-level fields into a full structured proposal pinned to `base_revision_id`; nested objects must be supplied whole. Repeated edits build on the existing proposal, survive reloads, and appear in `/author`. Each item carries a monotonic `item_version`, and compare-and-swap writes turn simultaneous updates or first inserts into one success plus one explicit conflict rather than silent data loss. The published pointer never moves, so `/`, `/pricing`, and `/faq` remain unchanged until the later website approval flow.
+`create_changeset` persists an author-owned `draft`. `edit_content` shallow-merges validated top-level fields into a full structured proposal pinned to `base_revision_id`; nested objects must be supplied whole. Repeated edits build on the existing proposal, survive reloads, and appear in `/author`. Each item carries a monotonic `item_version`; a row-locking database function mutates the item and changeset version in one transaction, turning simultaneous writes into one success plus one explicit conflict rather than silent data loss. The published pointer never moves, so `/`, `/pricing`, and `/faq` remain unchanged until the later website approval flow.
 
 Protected annual/existing-customer regions reject editing, stale revision IDs return `REVISION_CONFLICT`, images are routed to the dedicated later workflow, and malformed/arbitrary fields return stable errors.
+
+## Validation and exact preview
+
+`validate_changeset` overlays the complete draft across all published pages and checks:
+
+- Base revisions still match live pointers
+- Protected audiences remain untouched
+- Required structured claims exist
+- Bound copy fields reflect their structured claim value
+- The same claim/audience agrees across homepage, pricing, and FAQ
+
+Invalid drafts remain editable and return compact actionable issues. Valid drafts transition to `ready`, lock further edits, and receive a deterministic SHA-256 manifest. Row-locking edit/validation transactions prevent a ready manifest from racing an in-flight edit. If live content changes afterward, validation atomically demotes the stale draft and reports the item version; an explicit three-way rebase preserves non-conflicting live and draft fields and requires the agent to resolve same-field conflicts.
+
+`create_preview` returns an authenticated `/preview/<changeset-id>` URL only for an owned `ready` changeset. The review workspace provides page and desktop/mobile controls, structured before/after diffs, and iframes that render the draft overlay through the exact same `HomePageView`, `PricingPageView`, `FaqPageView`, `ContentRegion`, header, footer, CSS, and responsive breakpoints as the live site. Every preview and iframe request rechecks session, ownership, state, and current base revisions. Approval remains intentionally absent until Step 6.
 
 ## Published content seam
 

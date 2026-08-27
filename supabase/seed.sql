@@ -37,7 +37,7 @@ values
     'home.hero.copy',
     'Homepage hero copy',
     'hero',
-    $${"editableFields":["eyebrow","heading","body","trialLine","primaryCta.label","primaryCta.href","secondaryCta.label","secondaryCta.href","claims"],"maxLengths":{"eyebrow":56,"heading":76,"body":220,"trialLine":120,"primaryCta.label":32},"requiredClaims":["trial_days:new_monthly"]}$$::jsonb,
+    $${"editableFields":["eyebrow","heading","body","trialLine","primaryCta.label","primaryCta.href","secondaryCta.label","secondaryCta.href","claims"],"maxLengths":{"eyebrow":56,"heading":76,"body":220,"trialLine":120,"primaryCta.label":32},"requiredClaims":["trial_days:new_monthly"],"claimTextBindings":[{"claim":"trial_days:new_monthly","fields":["trialLine"]}]}$$::jsonb,
     array['new_monthly'],
     10,
     '11900000-0000-4000-8000-000000000001'
@@ -103,7 +103,7 @@ values
     'pricing.monthly',
     'Monthly plan card',
     'pricing_plan',
-    $${"editableFields":["name","price","cadence","description","trialLine","features","cta.label","cta.href","claims"],"maxLengths":{"description":140,"trialLine":110,"cta.label":32},"requiredClaims":["trial_days:new_monthly"]}$$::jsonb,
+    $${"editableFields":["name","price","cadence","description","trialLine","features","cta.label","cta.href","claims"],"maxLengths":{"description":140,"trialLine":110,"cta.label":32},"requiredClaims":["trial_days:new_monthly"],"claimTextBindings":[{"claim":"trial_days:new_monthly","fields":["trialLine","cta.label"]}]}$$::jsonb,
     array['new_monthly'],
     20,
     '22900000-0000-4000-8000-000000000002'
@@ -147,7 +147,7 @@ values
     'faq.monthly-billing',
     'FAQ monthly billing answer',
     'faq_item',
-    $${"editableFields":["question","answer","claims"],"maxLengths":{"question":100,"answer":420},"requiredClaims":["trial_days:new_monthly"]}$$::jsonb,
+    $${"editableFields":["question","answer","claims"],"maxLengths":{"question":100,"answer":420},"requiredClaims":["trial_days:new_monthly"],"claimTextBindings":[{"claim":"trial_days:new_monthly","fields":["answer"]}]}$$::jsonb,
     array['new_monthly'],
     20,
     '33900000-0000-4000-8000-000000000002'

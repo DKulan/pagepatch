@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { logoutAction } from "@/app/login/actions";
@@ -126,6 +127,14 @@ export default async function AuthorPage() {
                     <time className="mt-1 block text-xs text-slate-500" dateTime={changeset.updated_at}>
                       Updated {new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(changeset.updated_at))}
                     </time>
+                    {changeset.status === "ready" ? (
+                      <Link
+                        className="mt-3 inline-flex rounded-full border border-emerald-300/30 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-300/10 focus-visible:outline-2 focus-visible:outline-emerald-300"
+                        href={`/preview/${changeset.id}`}
+                      >
+                        Open exact preview →
+                      </Link>
+                    ) : null}
                   </div>
                 </article>
               ))}

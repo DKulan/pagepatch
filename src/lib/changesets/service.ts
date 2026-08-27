@@ -13,6 +13,7 @@ import type {
   GetContentConstraintsInput,
   ListEditableRegionsInput,
 } from "@/lib/changesets/contracts";
+import { threeWayRebaseTopLevel } from "@/lib/changesets/three-way-rebase";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { WebMcpServiceError } from "@/lib/webmcp/errors";
 import type { Json } from "@/types/database";
@@ -153,7 +154,7 @@ export async function editContent(
   const admin = createAdminClient();
   const { data: changeset, error: changesetError } = await admin
     .from("changesets")
-    .select("id, status")
+    .select("id, status, draft_version")
     .eq("id", input.changeset_id)
     .eq("owner_id", authorId)
     .maybeSingle();
@@ -204,15 +205,6 @@ export async function editContent(
   if (itemError) internalFailure("Could not read draft item", itemError);
   if (
     existingItem &&
-    existingItem.base_revision_id !== input.expected_revision_id
-  ) {
-    throw new WebMcpServiceError(
-      "REVISION_CONFLICT",
-      "Draft is based on a different published revision",
-    );
-  }
-  if (
-    existingItem &&
     input.expected_item_version !== existingItem.item_version
   ) {
     throw new WebMcpServiceError(
@@ -227,80 +219,113 @@ export async function editContent(
     );
   }
 
+  const rebased = Boolean(
+    existingItem &&
+      existingItem.base_revision_id !== input.expected_revision_id,
+  );
   const kind = contentRegionKindSchema.parse(region.kind);
+  let patchBase = existingItem?.proposed_data ?? region.data;
+  let preservedDraftFields: string[] = [];
+  let preservedLiveFields: string[] = [];
+
+  if (rebased && existingItem) {
+    const { data: oldBase, error: oldBaseError } = await admin
+      .from("content_revisions")
+      .select("data")
+      .eq("id", existingItem.base_revision_id)
+      .eq("region_id", input.region_id)
+      .maybeSingle();
+    if (oldBaseError) internalFailure("Could not read stale base revision", oldBaseError);
+    if (!oldBase) {
+      throw new WebMcpServiceError(
+        "REVISION_CONFLICT",
+        "The stale base revision is unavailable for a safe rebase",
+      );
+    }
+
+    const rebase = threeWayRebaseTopLevel({
+      base: parseRegionData(kind, oldBase.data) as Record<string, unknown>,
+      proposed: parseRegionData(
+        kind,
+        existingItem.proposed_data,
+      ) as Record<string, unknown>,
+      current: parseRegionData(kind, region.data) as Record<string, unknown>,
+      explicitlyPatchedFields: new Set(Object.keys(input.patch)),
+    });
+    if (rebase.conflicts.length > 0) {
+      throw new WebMcpServiceError(
+        "REVISION_CONFLICT",
+        `Live and draft both changed ${rebase.conflicts.join(", ")}; include those fields explicitly to resolve`,
+      );
+    }
+    patchBase = rebase.merged as Json;
+    preservedDraftFields = rebase.preservedDraftFields;
+    preservedLiveFields = rebase.preservedLiveFields;
+  }
+
   const proposedData = applyValidatedRegionPatch({
     kind,
-    currentData: existingItem?.proposed_data ?? region.data,
+    currentData: patchBase,
     patch: input.patch,
     constraints: contentConstraintsSchema.parse(region.constraints),
   });
 
-  let itemVersion: number;
+  const { data: staged, error: stageError } = await admin
+    .rpc("stage_changeset_item", {
+      p_changeset_id: input.changeset_id,
+      p_owner_id: authorId,
+      p_expected_draft_version: changeset.draft_version,
+      p_region_id: input.region_id,
+      p_base_revision_id: input.expected_revision_id,
+      p_expected_item_version: input.expected_item_version ?? 0,
+      p_proposed_data: proposedData as Json,
+    })
+    .single();
 
-  if (existingItem) {
-    const nextVersion = existingItem.item_version + 1;
-    const { data: updatedItem, error: updateError } = await admin
-      .from("changeset_items")
-      .update({
-        proposed_data: proposedData as Json,
-        item_version: nextVersion,
-      })
-      .eq("id", existingItem.id)
-      .eq("item_version", existingItem.item_version)
-      .select("item_version")
-      .maybeSingle();
-
-    if (updateError) internalFailure("Could not persist draft edit", updateError);
-    if (!updatedItem) {
+  if (stageError) {
+    if (stageError.code === "PT409") {
       throw new WebMcpServiceError(
         "REVISION_CONFLICT",
-        "Draft item changed during this edit; read the latest item version",
+        "Draft or published content changed during this edit; retry from the latest state",
+        { cause: stageError },
       );
     }
-    itemVersion = updatedItem.item_version;
-  } else {
-    const { data: insertedItem, error: insertError } = await admin
-      .from("changeset_items")
-      .insert({
-        changeset_id: input.changeset_id,
-        region_id: input.region_id,
-        base_revision_id: input.expected_revision_id,
-        proposed_data: proposedData as Json,
-        item_version: 1,
-      })
-      .select("item_version")
-      .single();
-
-    if (insertError?.code === "23505") {
+    if (stageError.code === "PT404") {
+      throw new WebMcpServiceError("NOT_FOUND", "Changeset or region not found", {
+        cause: stageError,
+      });
+    }
+    if (stageError.code === "PT412") {
+      throw new WebMcpServiceError("INVALID_STATE", "Changeset is no longer draft", {
+        cause: stageError,
+      });
+    }
+    if (stageError.code === "PT422") {
       throw new WebMcpServiceError(
-        "REVISION_CONFLICT",
-        "Draft item was created concurrently; retry with its item version",
+        stageError.message.includes("protected")
+          ? "PROTECTED_REGION"
+          : "INVALID_INPUT",
+        stageError.message,
+        { cause: stageError },
       );
     }
-    if (insertError || !insertedItem) {
-      internalFailure("Could not persist draft edit", insertError);
-    }
-    itemVersion = insertedItem.item_version;
+    internalFailure("Could not persist draft edit", stageError);
   }
-
-  const { error: touchError } = await admin
-    .from("changesets")
-    .update({ validation_result: null, validated_at: null })
-    .eq("id", input.changeset_id)
-    .eq("owner_id", authorId)
-    .eq("status", "draft");
-
-  if (touchError) internalFailure("Could not update changeset", touchError);
+  if (!staged) internalFailure("Draft transaction returned no result", null);
 
   return {
     ok: true,
     changeset_id: input.changeset_id,
     status: "draft" as const,
+    changeset_version: staged.draft_version,
     region: {
       id: region.region_id,
       key: region.region_key,
       base_revision_id: input.expected_revision_id,
-      item_version: itemVersion,
+      item_version: staged.item_version,
+      rebased,
+      preserved_draft_fields: preservedDraftFields,
+      preserved_live_fields: preservedLiveFields,
       changed_fields: Object.keys(input.patch).sort(),
     },
   };

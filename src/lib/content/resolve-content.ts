@@ -7,16 +7,23 @@ import type {
   ResolvedPage,
 } from "@/lib/content/contracts";
 import { getPublishedPage } from "@/lib/content/repository";
+import { resolveChangesetPage } from "@/lib/changesets/preview";
 
-export type ContentSource = { mode: "published" };
+export type ContentSource =
+  | { mode: "published" }
+  | { mode: "changeset"; changesetId: string; authorId: string };
 
 export async function resolveContentPage(
   slug: PageSlug,
   source: ContentSource = { mode: "published" },
 ): Promise<ResolvedPage | null> {
-  // The explicit source parameter is the seam where authenticated preview
-  // overlays are added in Step 5. Step 2 intentionally supports published only.
-  void source;
+  if (source.mode === "changeset") {
+    return resolveChangesetPage(
+      source.authorId,
+      source.changesetId,
+      slug,
+    );
+  }
 
   const page = await getPublishedPage(slug);
   if (!page) return null;

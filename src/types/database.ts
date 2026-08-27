@@ -116,6 +116,7 @@ export type Database = {
       changesets: {
         Row: {
           created_at: string
+          draft_version: number
           id: string
           owner_id: string
           published_at: string | null
@@ -129,6 +130,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          draft_version?: number
           id?: string
           owner_id: string
           published_at?: string | null
@@ -142,6 +144,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          draft_version?: number
           id?: string
           owner_id?: string
           published_at?: string | null
@@ -362,7 +365,46 @@ export type Database = {
       }
     }
     Functions: {
-      [_ in never]: never
+      reopen_stale_changeset: {
+        Args: {
+          p_changeset_id: string
+          p_expected_draft_version: number
+          p_owner_id: string
+          p_validation_result: Json
+        }
+        Returns: {
+          draft_version: number
+          status: Database["public"]["Enums"]["changeset_status"]
+        }[]
+      }
+      stage_changeset_item: {
+        Args: {
+          p_base_revision_id: string
+          p_changeset_id: string
+          p_expected_draft_version: number
+          p_expected_item_version: number
+          p_owner_id: string
+          p_proposed_data: Json
+          p_region_id: string
+        }
+        Returns: {
+          draft_version: number
+          item_version: number
+        }[]
+      }
+      store_changeset_validation: {
+        Args: {
+          p_changeset_id: string
+          p_expected_draft_version: number
+          p_owner_id: string
+          p_valid: boolean
+          p_validation_result: Json
+        }
+        Returns: {
+          draft_version: number
+          status: Database["public"]["Enums"]["changeset_status"]
+        }[]
+      }
     }
     Enums: {
       app_role: "visitor" | "author"

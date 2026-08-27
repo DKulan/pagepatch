@@ -41,7 +41,7 @@ async function login(page: Page) {
   await page.getByRole("button", { name: "Continue as author" }).click();
   await expect(page).toHaveURL("/author");
   await expect(page.getByTestId("author-tool-status")).toContainText(
-    "5 author tools active",
+    "7 author tools active",
   );
 }
 
@@ -156,8 +156,11 @@ test("stages a persistent structured edit while live content stays unchanged", a
     await expect(page.getByText("explore everything free for 7 days")).toHaveCount(0);
 
     await page.goto("/author");
-    await expect(page.getByText("Seven-day monthly trial")).toBeVisible();
-    await expect(page.getByText("1 region", { exact: true })).toBeVisible();
+    const draftCard = page
+      .getByRole("article")
+      .filter({ hasText: "Seven-day monthly trial" });
+    await expect(draftCard).toBeVisible();
+    await expect(draftCard.getByText("1 region", { exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByText("Seven-day monthly trial")).toBeVisible();
 

@@ -98,6 +98,50 @@ export const AUTHOR_TOOL_DEFINITIONS: readonly AuthorToolDefinition[] = [
     refreshAfter: true,
   },
   {
+    name: "validate_changeset",
+    title: "Validate a PagePatch draft",
+    description:
+      "Check a draft's schemas, current revisions, protected audiences, required claims, copy bindings, and cross-page policy consistency. A valid draft becomes ready.",
+    endpoint: "/api/webmcp/validate-changeset",
+    inputSchema: {
+      type: "object",
+      properties: {
+        changeset_id: {
+          type: "string",
+          format: "uuid",
+          description: "Owned draft changeset to validate.",
+        },
+      },
+      required: ["changeset_id"],
+      additionalProperties: false,
+    },
+    readOnly: false,
+    untrustedContent: true,
+    refreshAfter: true,
+  },
+  {
+    name: "create_preview",
+    title: "Open an exact PagePatch preview",
+    description:
+      "Return the private exact-render preview URL and validation manifest for an owned ready changeset. This never publishes content.",
+    endpoint: "/api/webmcp/create-preview",
+    inputSchema: {
+      type: "object",
+      properties: {
+        changeset_id: {
+          type: "string",
+          format: "uuid",
+          description: "Validated ready changeset to preview.",
+        },
+      },
+      required: ["changeset_id"],
+      additionalProperties: false,
+    },
+    readOnly: true,
+    untrustedContent: true,
+    refreshAfter: false,
+  },
+  {
     name: "edit_content",
     title: "Stage a structured PagePatch edit",
     description:

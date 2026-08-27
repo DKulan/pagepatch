@@ -23,8 +23,8 @@ describe("AuthorToolBridge", () => {
 
     const view = render(<AuthorToolBridge displayName="Demo Author" />);
 
-    expect(await screen.findByText("5 author tools active")).toBeInTheDocument();
-    expect(registerTool).toHaveBeenCalledTimes(5);
+    expect(await screen.findByText("7 author tools active")).toBeInTheDocument();
+    expect(registerTool).toHaveBeenCalledTimes(7);
     const sessionCall = registerTool.mock.calls.find(
       ([tool]) => tool.name === "get_author_session",
     );
@@ -72,7 +72,7 @@ describe("AuthorToolBridge", () => {
     render(<AuthorToolBridge displayName="Demo Author" />);
 
     expect(await screen.findByText("Tool registration failed")).toBeInTheDocument();
-    expect(registrations).toHaveLength(5);
+    expect(registrations).toHaveLength(7);
     expect(registrations.every((signal) => signal.aborted)).toBe(true);
   });
 
