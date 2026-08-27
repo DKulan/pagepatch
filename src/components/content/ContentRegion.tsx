@@ -94,6 +94,7 @@ function HeroArtwork({
           priority={priority}
           sizes="(max-width: 1024px) 92vw, 48vw"
           src={asset.src}
+          unoptimized={asset.private}
           width={asset.width}
         />
       </div>

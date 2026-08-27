@@ -18,6 +18,8 @@ export type Database = {
           id: string
           lifecycle: Database["public"]["Enums"]["asset_lifecycle"]
           mime: string
+          objects_deleted_at: string | null
+          owner_id: string | null
           renditions: Json
           sha256: string
           storage_path: string
@@ -31,6 +33,8 @@ export type Database = {
           id?: string
           lifecycle?: Database["public"]["Enums"]["asset_lifecycle"]
           mime: string
+          objects_deleted_at?: string | null
+          owner_id?: string | null
           renditions?: Json
           sha256: string
           storage_path: string
@@ -44,6 +48,8 @@ export type Database = {
           id?: string
           lifecycle?: Database["public"]["Enums"]["asset_lifecycle"]
           mime?: string
+          objects_deleted_at?: string | null
+          owner_id?: string | null
           renditions?: Json
           sha256?: string
           storage_path?: string
@@ -343,6 +349,107 @@ export type Database = {
           },
         ]
       }
+      image_proposals: {
+        Row: {
+          alt_text: string
+          base_revision_id: string
+          candidate_asset_id: string
+          changeset_id: string
+          created_at: string
+          decided_at: string | null
+          id: string
+          owner_id: string
+          region_id: string
+          source_metadata: Json
+          status: Database["public"]["Enums"]["image_proposal_status"]
+          transform: Json
+          upload_intent_id: string
+          warnings: Json
+        }
+        Insert: {
+          alt_text: string
+          base_revision_id: string
+          candidate_asset_id: string
+          changeset_id: string
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          owner_id: string
+          region_id: string
+          source_metadata: Json
+          status?: Database["public"]["Enums"]["image_proposal_status"]
+          transform: Json
+          upload_intent_id: string
+          warnings?: Json
+        }
+        Update: {
+          alt_text?: string
+          base_revision_id?: string
+          candidate_asset_id?: string
+          changeset_id?: string
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          owner_id?: string
+          region_id?: string
+          source_metadata?: Json
+          status?: Database["public"]["Enums"]["image_proposal_status"]
+          transform?: Json
+          upload_intent_id?: string
+          warnings?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "image_proposals_base_revision_id_fkey"
+            columns: ["base_revision_id"]
+            isOneToOne: false
+            referencedRelation: "content_revisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "image_proposals_base_revision_id_fkey"
+            columns: ["base_revision_id"]
+            isOneToOne: false
+            referencedRelation: "published_content"
+            referencedColumns: ["revision_id"]
+          },
+          {
+            foreignKeyName: "image_proposals_candidate_asset_id_fkey"
+            columns: ["candidate_asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "image_proposals_changeset_id_fkey"
+            columns: ["changeset_id"]
+            isOneToOne: false
+            referencedRelation: "changesets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "image_proposals_region_id_fkey"
+            columns: ["region_id"]
+            isOneToOne: false
+            referencedRelation: "content_regions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "image_proposals_region_id_fkey"
+            columns: ["region_id"]
+            isOneToOne: false
+            referencedRelation: "published_content"
+            referencedColumns: ["region_id"]
+          },
+          {
+            foreignKeyName: "image_proposals_upload_intent_id_fkey"
+            columns: ["upload_intent_id"]
+            isOneToOne: true
+            referencedRelation: "upload_intents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pages: {
         Row: {
           created_at: string
@@ -400,6 +507,82 @@ export type Database = {
         }
         Relationships: []
       }
+      upload_intents: {
+        Row: {
+          alt_text: string
+          changeset_id: string
+          completed_at: string | null
+          created_at: string
+          declared_bytes: number | null
+          declared_filename: string | null
+          declared_mime: string | null
+          error_code: string | null
+          expires_at: string
+          id: string
+          object_path: string
+          owner_id: string
+          region_id: string
+          status: Database["public"]["Enums"]["upload_intent_status"]
+          upload_token_expires_at: string | null
+        }
+        Insert: {
+          alt_text: string
+          changeset_id: string
+          completed_at?: string | null
+          created_at?: string
+          declared_bytes?: number | null
+          declared_filename?: string | null
+          declared_mime?: string | null
+          error_code?: string | null
+          expires_at: string
+          id?: string
+          object_path: string
+          owner_id: string
+          region_id: string
+          status?: Database["public"]["Enums"]["upload_intent_status"]
+          upload_token_expires_at?: string | null
+        }
+        Update: {
+          alt_text?: string
+          changeset_id?: string
+          completed_at?: string | null
+          created_at?: string
+          declared_bytes?: number | null
+          declared_filename?: string | null
+          declared_mime?: string | null
+          error_code?: string | null
+          expires_at?: string
+          id?: string
+          object_path?: string
+          owner_id?: string
+          region_id?: string
+          status?: Database["public"]["Enums"]["upload_intent_status"]
+          upload_token_expires_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "upload_intents_changeset_id_fkey"
+            columns: ["changeset_id"]
+            isOneToOne: false
+            referencedRelation: "changesets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "upload_intents_region_id_fkey"
+            columns: ["region_id"]
+            isOneToOne: false
+            referencedRelation: "content_regions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "upload_intents_region_id_fkey"
+            columns: ["region_id"]
+            isOneToOne: false
+            referencedRelation: "published_content"
+            referencedColumns: ["region_id"]
+          },
+        ]
+      }
     }
     Views: {
       published_content: {
@@ -428,6 +611,23 @@ export type Database = {
       }
     }
     Functions: {
+      accept_image_proposal: {
+        Args: {
+          p_expected_draft_version: number
+          p_expected_item_version: number
+          p_owner_id: string
+          p_proposal_id: string
+        }
+        Returns: {
+          draft_version: number
+          item_version: number
+          proposal_status: Database["public"]["Enums"]["image_proposal_status"]
+        }[]
+      }
+      cancel_image_proposal: {
+        Args: { p_owner_id: string; p_proposal_id: string }
+        Returns: Database["public"]["Enums"]["image_proposal_status"]
+      }
       create_restore_changeset: {
         Args: { p_owner_id: string; p_source_changeset_id: string }
         Returns: {
@@ -515,6 +715,14 @@ export type Database = {
         | "policy_note"
         | "faq_item"
         | "cta"
+      image_proposal_status: "pending" | "accepted" | "cancelled"
+      upload_intent_status:
+        | "pending"
+        | "authorized"
+        | "processing"
+        | "processed"
+        | "failed"
+        | "expired"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -655,6 +863,15 @@ export const Constants = {
         "policy_note",
         "faq_item",
         "cta",
+      ],
+      image_proposal_status: ["pending", "accepted", "cancelled"],
+      upload_intent_status: [
+        "pending",
+        "authorized",
+        "processing",
+        "processed",
+        "failed",
+        "expired",
       ],
     },
   },

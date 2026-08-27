@@ -47,7 +47,7 @@ async function login(page: Page) {
   await page.getByRole("button", { name: "Continue as author" }).click();
   await expect(page).toHaveURL("/author");
   await expect(page.getByTestId("author-tool-status")).toContainText(
-    "7 author tools active",
+    "11 author tools active",
   );
 }
 

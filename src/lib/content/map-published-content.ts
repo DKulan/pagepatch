@@ -37,6 +37,8 @@ const publishedContentRowSchema = z
 const assetRowSchema = z
   .object({
     id: z.uuid(),
+    owner_id: z.uuid().nullable(),
+    objects_deleted_at: z.string().nullable(),
     storage_path: z.string().min(1),
     delivery_path: z.string().min(1),
     mime: z.enum(["image/jpeg", "image/png", "image/webp"]),
@@ -45,7 +47,7 @@ const assetRowSchema = z
     bytes: z.number().int().positive(),
     sha256: z.string().regex(/^[a-f0-9]{64}$/),
     renditions: z.unknown(),
-    lifecycle: z.literal("published"),
+    lifecycle: z.enum(["draft", "published"]),
     created_at: z.string(),
   })
   .strict();
@@ -69,7 +71,7 @@ export function collectPublishedAssetIds(rows: readonly unknown[]) {
   return [...assetIds];
 }
 
-function mapAsset(rawAsset: unknown): PublishedAsset {
+export function mapPublishedAsset(rawAsset: unknown): PublishedAsset {
   const asset = assetRowSchema.parse(rawAsset);
 
   return publishedAssetSchema.parse({
@@ -81,6 +83,7 @@ function mapAsset(rawAsset: unknown): PublishedAsset {
     bytes: asset.bytes,
     sha256: asset.sha256,
     renditions: asset.renditions,
+    private: asset.lifecycle === "draft",
   });
 }
 
@@ -93,7 +96,7 @@ export function mapPublishedPage(
   const rows = rawRows.map((row) => publishedContentRowSchema.parse(row));
   const assets = new Map(
     rawAssets.map((rawAsset) => {
-      const asset = mapAsset(rawAsset);
+      const asset = mapPublishedAsset(rawAsset);
       return [asset.id, asset] as const;
     }),
   );

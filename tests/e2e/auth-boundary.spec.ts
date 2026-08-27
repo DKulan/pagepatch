@@ -1,9 +1,53 @@
+import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
+
+import type { Database } from "@/types/database";
 
 const authorEmail = process.env.DEMO_AUTHOR_EMAIL!;
 const authorPassword = process.env.DEMO_AUTHOR_PASSWORD!;
 const visitorEmail = process.env.DEMO_VISITOR_EMAIL!;
 const visitorPassword = process.env.DEMO_VISITOR_PASSWORD!;
+const draftAssetId = crypto.randomUUID();
+const admin = createClient<Database>(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SECRET_KEY!,
+  { auth: { autoRefreshToken: false, persistSession: false } },
+);
+
+test.beforeAll(async () => {
+  const users = await admin.auth.admin.listUsers({ page: 1, perPage: 100 });
+  const author = users.data.users.find(
+    (user) => user.email === process.env.DEMO_AUTHOR_EMAIL,
+  );
+  if (!author) throw new Error("Seeded author is missing");
+
+  const result = await admin.from("assets").insert({
+    id: draftAssetId,
+    owner_id: author.id,
+    storage_path: `${author.id}/test/${draftAssetId}/1x1.webp`,
+    delivery_path: `/api/assets/${draftAssetId}`,
+    mime: "image/webp",
+    width: 1,
+    height: 1,
+    bytes: 1,
+    sha256: "a".repeat(64),
+    renditions: [
+      {
+        src: `/api/assets/${draftAssetId}?width=1`,
+        width: 1,
+        height: 1,
+        bytes: 1,
+        sha256: "a".repeat(64),
+      },
+    ],
+    lifecycle: "draft",
+  });
+  if (result.error) throw result.error;
+});
+
+test.afterAll(async () => {
+  await admin.from("assets").delete().eq("id", draftAssetId);
+});
 
 async function installToolCapture(page: Page) {
   await page.addInitScript(() => {
@@ -115,9 +159,7 @@ test("anonymous visitors have no author tools or private access", async ({
   });
   await expectDecisionDenials(page, 401, "UNAUTHENTICATED");
 
-  const asset = await page.request.get(
-    "/api/assets/aa000000-0000-4000-8000-000000000001",
-  );
+  const asset = await page.request.get(`/api/assets/${draftAssetId}`);
   expect(asset.status()).toBe(401);
 
   await page.goto("/preview/00000000-0000-4000-8000-000000000001");
@@ -168,9 +210,7 @@ test("visitor sessions remain unable to discover or invoke author tools", async 
   });
   await expectDecisionDenials(page, 403, "FORBIDDEN");
 
-  const asset = await page.request.get(
-    "/api/assets/aa000000-0000-4000-8000-000000000001",
-  );
+  const asset = await page.request.get(`/api/assets/${draftAssetId}`);
   expect(asset.status()).toBe(403);
 
   const preview = await page.request.get(
@@ -187,7 +227,7 @@ test("author tools use the live session and retained calls fail after logout", a
 
   await expect(page).toHaveURL("/author");
   await expect(page.getByTestId("author-tool-status")).toContainText(
-    "7 author tools active",
+    "11 author tools active",
   );
 
   const registeredNames = await page.evaluate(() =>
@@ -198,12 +238,16 @@ test("author tools use the live session and retained calls fail after logout", a
     ).__pagepatchAuthorTools.keys()].sort(),
   );
   expect(registeredNames).toEqual([
+    "analyze_image_candidate",
     "create_changeset",
     "create_preview",
     "edit_content",
     "get_author_session",
     "get_content_constraints",
+    "inspect_image_slot",
     "list_editable_regions",
+    "prepare_image_upload",
+    "resolve_image_proposal",
     "validate_changeset",
   ]);
 

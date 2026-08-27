@@ -3,7 +3,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import type { Database } from "@/types/database";
+import type { Database, Json } from "@/types/database";
 
 const required = {
   url: process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -148,7 +148,61 @@ describe("application roles", () => {
 });
 
 describe("private asset storage policies", () => {
-  it("allows an author-owned path and blocks visitor/cross-user paths", async () => {
+  it("marks a staged draft asset orphaned when its changeset is rejected", async () => {
+    const assetId = crypto.randomUUID();
+    const changeset = await admin
+      .from("changesets")
+      .insert({
+        owner_id: authorId,
+        title: `Rejected image fixture ${assetId.slice(0, 8)}`,
+      })
+      .select("id")
+      .single();
+    if (changeset.error || !changeset.data) throw changeset.error;
+    const imageRegion = await admin
+      .from("content_regions")
+      .select("id, current_revision_id")
+      .eq("region_key", "home.hero.image")
+      .single();
+    if (imageRegion.error || !imageRegion.data) throw imageRegion.error;
+
+    const asset = await admin.from("assets").insert({
+      id: assetId,
+      owner_id: authorId,
+      storage_path: `${authorId}/test/${assetId}/1600x900.webp`,
+      delivery_path: `/api/assets/${assetId}`,
+      mime: "image/webp",
+      width: 1600,
+      height: 900,
+      bytes: 10,
+      sha256: "b".repeat(64),
+      renditions: [] as Json,
+      lifecycle: "draft",
+    });
+    if (asset.error) throw asset.error;
+    const item = await admin.from("changeset_items").insert({
+      changeset_id: changeset.data.id,
+      region_id: imageRegion.data.id,
+      base_revision_id: imageRegion.data.current_revision_id,
+      proposed_data: { assetId, alt: "Rejected candidate" },
+    });
+    if (item.error) throw item.error;
+
+    const rejected = await admin.rpc("reject_changeset", {
+      p_changeset_id: changeset.data.id,
+      p_owner_id: authorId,
+      p_expected_draft_version: 0,
+    });
+    expect(rejected.error).toBeNull();
+    const lifecycle = await admin
+      .from("assets")
+      .select("lifecycle")
+      .eq("id", assetId)
+      .single();
+    expect(lifecycle.data?.lifecycle).toBe("orphaned");
+  });
+
+  it("blocks generic browser uploads so bytes require a signed intent", async () => {
     const marker = crypto.randomUUID();
     const authorPath = `${authorId}/policy-test/${marker}.png`;
     const visitorPath = `${visitorId}/policy-test/${marker}.png`;
@@ -167,14 +221,9 @@ describe("private asset storage policies", () => {
       .from("pagepatch-assets")
       .download(authorPath);
 
-    expect(ownUpload.error).toBeNull();
+    expect(ownUpload.error).not.toBeNull();
     expect(crossUserUpload.error).not.toBeNull();
     expect(visitorUpload.error).not.toBeNull();
     expect(anonymousRead.error).not.toBeNull();
-
-    const cleanup = await author.storage
-      .from("pagepatch-assets")
-      .remove([authorPath]);
-    expect(cleanup.error).toBeNull();
   });
 });

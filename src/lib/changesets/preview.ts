@@ -9,6 +9,7 @@ import {
   type PageSlug,
   type ResolvedPage,
 } from "@/lib/content/contracts";
+import { mapPublishedAsset } from "@/lib/content/map-published-content";
 import { getPublishedPage } from "@/lib/content/repository";
 import type { CreatePreviewInput } from "@/lib/changesets/contracts";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -242,13 +243,47 @@ export async function resolveChangesetPage(
 
   if (error) internalFailure("Could not read preview overlay", error);
   const overlay = new Map((items ?? []).map((item) => [item.region_id, item.proposed_data]));
+  const draftAssetIds = published.regions.flatMap((region) => {
+    const proposed = overlay.get(region.id);
+    if (!proposed || region.kind !== "image") return [];
+    return [parseRegionData("image", proposed).assetId];
+  });
+  const { data: draftAssets, error: assetError } =
+    draftAssetIds.length > 0
+      ? await admin.from("assets").select("*").in("id", draftAssetIds)
+      : { data: [], error: null };
+  if (assetError) internalFailure("Could not read preview image assets", assetError);
+  const draftAssetById = new Map(
+    (draftAssets ?? []).map((asset) => {
+      const mapped = mapPublishedAsset(asset);
+      return [mapped.id, mapped] as const;
+    }),
+  );
+
   const regions = published.regions.map((region) => {
     const proposed = overlay.get(region.id);
     if (!proposed) return region;
+    const proposedData = parseRegionData(region.kind, proposed);
+
+    if (region.kind === "image") {
+      const imageData = parseRegionData("image", proposedData);
+      const asset = draftAssetById.get(imageData.assetId);
+      if (!asset) {
+        throw new WebMcpServiceError(
+          "NOT_FOUND",
+          "Draft image asset is unavailable",
+        );
+      }
+      return publishedRegionSchema.parse({
+        ...region,
+        data: imageData,
+        asset,
+      });
+    }
 
     return publishedRegionSchema.parse({
       ...region,
-      data: parseRegionData(region.kind, proposed),
+      data: proposedData,
     });
   });
 

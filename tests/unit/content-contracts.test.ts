@@ -88,6 +88,7 @@ describe("content contracts", () => {
           height: 900,
           bytes: 12000,
           sha256: "a".repeat(64),
+          private: false,
           renditions: [
             {
               src: "/images/example.webp",

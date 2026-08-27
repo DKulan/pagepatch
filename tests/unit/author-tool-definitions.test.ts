@@ -5,12 +5,16 @@ import { AUTHOR_TOOL_DEFINITIONS } from "@/lib/webmcp/tool-definitions";
 describe("author tool definitions", () => {
   it("exposes the exact implemented draft-only catalog", () => {
     expect(AUTHOR_TOOL_DEFINITIONS.map((tool) => tool.name).sort()).toEqual([
+      "analyze_image_candidate",
       "create_changeset",
       "create_preview",
       "edit_content",
       "get_author_session",
       "get_content_constraints",
+      "inspect_image_slot",
       "list_editable_regions",
+      "prepare_image_upload",
+      "resolve_image_proposal",
       "validate_changeset",
     ]);
     expect(AUTHOR_TOOL_DEFINITIONS.some((tool) => tool.name.includes("publish"))).toBe(
@@ -34,6 +38,8 @@ describe("author tool definitions", () => {
       "get_author_session",
       "list_editable_regions",
       "get_content_constraints",
+      "inspect_image_slot",
+      "analyze_image_candidate",
       "create_preview",
     ]);
   });

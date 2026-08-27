@@ -98,6 +98,85 @@ export const AUTHOR_TOOL_DEFINITIONS: readonly AuthorToolDefinition[] = [
     refreshAfter: true,
   },
   {
+    name: "inspect_image_slot",
+    title: "Inspect a PagePatch image slot",
+    description:
+      "Read the current image metadata and the slot's required aspect ratio, renditions, format, quality, and byte budget.",
+    endpoint: "/api/webmcp/inspect-image-slot",
+    inputSchema: {
+      type: "object",
+      properties: {
+        region_id: {
+          type: "string",
+          format: "uuid",
+          description: "Image region ID returned by list_editable_regions.",
+        },
+      },
+      required: ["region_id"],
+      additionalProperties: false,
+    },
+    readOnly: true,
+    untrustedContent: true,
+    refreshAfter: false,
+  },
+  {
+    name: "prepare_image_upload",
+    title: "Prepare a private PagePatch image upload",
+    description:
+      "Create a short-lived authenticated paste/drop handoff for one draft image replacement. Image bytes never pass through tool JSON.",
+    endpoint: "/api/webmcp/prepare-image-upload",
+    inputSchema: {
+      type: "object",
+      properties: {
+        changeset_id: { type: "string", format: "uuid", description: "Owned draft changeset ID." },
+        region_id: { type: "string", format: "uuid", description: "Target image region ID." },
+        alt_text: { type: "string", minLength: 1, maxLength: 240, description: "Required contextual alternative text." },
+      },
+      required: ["changeset_id", "region_id", "alt_text"],
+      additionalProperties: false,
+    },
+    readOnly: false,
+    untrustedContent: true,
+    refreshAfter: false,
+  },
+  {
+    name: "analyze_image_candidate",
+    title: "Analyze a PagePatch image candidate",
+    description:
+      "Compare a processed private candidate with its current slot and return crop, resolution, format, byte, transform, and confirmation details.",
+    endpoint: "/api/webmcp/analyze-image-candidate",
+    inputSchema: {
+      type: "object",
+      properties: {
+        proposal_id: { type: "string", format: "uuid", description: "Proposal ID shown after the upload completes." },
+      },
+      required: ["proposal_id"],
+      additionalProperties: false,
+    },
+    readOnly: true,
+    untrustedContent: true,
+    refreshAfter: false,
+  },
+  {
+    name: "resolve_image_proposal",
+    title: "Proceed with or cancel an image proposal",
+    description:
+      "Record the author's explicit proceed or cancel answer. Proceed stages the normalized private image in the draft; neither decision publishes.",
+    endpoint: "/api/webmcp/resolve-image-proposal",
+    inputSchema: {
+      type: "object",
+      properties: {
+        proposal_id: { type: "string", format: "uuid", description: "Pending image proposal ID." },
+        decision: { type: "string", enum: ["proceed", "cancel"], description: "Author's explicit decision after reviewing warnings." },
+      },
+      required: ["proposal_id", "decision"],
+      additionalProperties: false,
+    },
+    readOnly: false,
+    untrustedContent: true,
+    refreshAfter: true,
+  },
+  {
     name: "validate_changeset",
     title: "Validate a PagePatch draft",
     description:

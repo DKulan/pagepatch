@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cleanupOrphanedAssetObjects } from "@/lib/assets/service";
 import type {
   ApproveChangesetInput,
   RejectChangesetInput,
@@ -86,6 +87,12 @@ export async function rejectChangeset(
 
   if (error) throwDecisionError(error);
   if (!data) internalFailure("Rejection transaction returned no result", null);
+
+  try {
+    await cleanupOrphanedAssetObjects(authorId);
+  } catch (cleanupError) {
+    console.error("Rejected asset cleanup will be retried later", cleanupError);
+  }
 
   return {
     ok: true,

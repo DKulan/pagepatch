@@ -229,6 +229,7 @@ export const publishedAssetSchema = z
     bytes: z.number().int().positive(),
     sha256: z.string().regex(/^[a-f0-9]{64}$/),
     renditions: z.array(assetRenditionSchema).min(1),
+    private: z.boolean(),
   })
   .strict();
 export type PublishedAsset = z.infer<typeof publishedAssetSchema>;
@@ -244,6 +245,14 @@ export type StructuredRegionData =
   | z.infer<typeof faqItemDataSchema>
   | z.infer<typeof ctaDataSchema>;
 
+export function parseRegionData(
+  kind: "image",
+  input: unknown,
+): z.infer<typeof imageDataSchema>;
+export function parseRegionData(
+  kind: ContentRegionKind,
+  input: unknown,
+): StructuredRegionData;
 export function parseRegionData(
   kind: ContentRegionKind,
   input: unknown,

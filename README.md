@@ -6,7 +6,7 @@ It is intentionally **not** a hosted CMS or arbitrary page builder. The applicat
 
 ## Current status
 
-The repository contains the completed feasibility, content, authorization, drafting, validation, preview, publication, audit, and restore foundations (Steps 1–6):
+The repository contains the completed feasibility, content, authorization, drafting, validation, preview, publication, audit, restore, and image-replacement foundations (Steps 1–7):
 
 - Next.js 16.3.3, React 19.2.8, TypeScript, Tailwind CSS, Supabase, Vitest, and Playwright
 - A polished database-backed homepage, pricing page, and FAQ rendered through shared typed regions
@@ -14,7 +14,7 @@ The repository contains the completed feasibility, content, authorization, draft
 - Separate new-monthly, annual, and existing-customer policy claims for the trial-change demo
 - A checked-in 1600×900/800×450 WebP hero asset and application-owned image-slot constraints
 - Supabase email/password sessions with application-owned `visitor` and `author` profiles
-- Private Storage policies scoped to an authenticated author's own object prefix
+- Private Storage with path-scoped signed upload intents and no generic browser write privilege
 - Same-origin/content-type guards and server reauthorization for WebMCP endpoints
 - A server-gated author tool bridge whose retained calls fail after logout
 - A feature-detected development-only WebMCP probe with registration cleanup via `AbortSignal`
@@ -22,13 +22,17 @@ The repository contains the completed feasibility, content, authorization, draft
 - Immutable author audit history and restore-as-a-new-validated-changeset
 - A recorded ChatGPT attachment result and the selected same-site upload fallback
 
-The feasibility probe is confined to `/dev/webmcp` in development. Signed-out and `visitor` sessions register no author tools. A verified author receives five operational site tools:
+The feasibility probe is confined to `/dev/webmcp` in development. Signed-out and `visitor` sessions register no author tools. A verified author receives eleven operational site tools:
 
 - `get_author_session`
 - `list_editable_regions`
 - `get_content_constraints`
 - `create_changeset`
 - `edit_content`
+- `inspect_image_slot`
+- `prepare_image_upload`
+- `analyze_image_candidate`
+- `resolve_image_proposal`
 - `validate_changeset`
 - `create_preview`
 
@@ -108,6 +112,8 @@ The August 2026 localhost test confirmed that ChatGPT could see an image pasted 
 
 PagePatch therefore uses the agreed deterministic fallback: the agent creates a short-lived upload intent, the author pastes/drops the same image on an authenticated PagePatch route, and that page uploads directly to private Supabase Storage. Subsequent WebMCP calls use only the resulting proposal ID.
 
+The implemented pipeline accepts JPEG/PNG/WebP up to 8 MiB and 20 megapixels, verifies decodability and actual format, rejects animation/SVG, auto-orients, center-crops to the registered slot, strips metadata, and emits 800×450 and 1600×900 WebP renditions. The analysis tool reports current/candidate metadata, crop fraction, low-resolution/byte/format warnings, and always requires an explicit `proceed` or `cancel`. Proceed stages the private asset; cancel and rejection orphan it. Publication marks the asset published in the same transaction as the content revision, and the authenticated media route becomes publicly cacheable only then. Intent and token states serialize authorization/completion, expired raw uploads are repeatedly removed, and orphaned normalized rendition objects receive deterministic cleanup.
+
 ## Authentication and authorization
 
 Supabase proves identity; `public.profiles.role` is the authoritative application role. Users may read only their own profile and cannot promote themselves. Every protected endpoint calls `requireAuthor()` again before doing work; dynamic tool registration is never treated as the security boundary.
@@ -116,7 +122,7 @@ Supabase proves identity; `public.profiles.role` is the authoritative applicatio
 - `visitor`: authenticated but still no author tools or private draft access
 - `author`: receives the author bridge and access to author-owned private Storage paths
 
-Every `/api/webmcp/*` operation requires a valid author session, same origin, JSON content type, a bounded body, and schema-valid input. Preview and asset placeholders already return 401/403/404 correctly so later slices cannot accidentally start public.
+Every `/api/webmcp/*` operation requires a valid author session, same origin, JSON content type, a bounded body, and schema-valid input. Preview and draft-asset responses remain private; published normalized assets are served with immutable public caching.
 
 Browser clients receive read-only RLS access to owned drafts but no direct insert/update/delete privilege. Draft mutation goes through the same-origin server layer, which validates region schemas, editable fields, field budgets, protected audiences, ownership, state, and the expected immutable revision before using its server-only database client.
 
@@ -124,7 +130,7 @@ Browser clients receive read-only RLS access to owned drafts but no direct inser
 
 `create_changeset` persists an author-owned `draft`. `edit_content` shallow-merges validated top-level fields into a full structured proposal pinned to `base_revision_id`; nested objects must be supplied whole. Repeated edits build on the existing proposal, survive reloads, and appear in `/author`. Each item carries a monotonic `item_version`; a row-locking database function mutates the item and changeset version in one transaction, turning simultaneous writes into one success plus one explicit conflict rather than silent data loss. The published pointer never moves, so `/`, `/pricing`, and `/faq` remain unchanged until the later website approval flow.
 
-Protected annual/existing-customer regions reject editing, stale revision IDs return `REVISION_CONFLICT`, images are routed to the dedicated later workflow, and malformed/arbitrary fields return stable errors.
+Protected annual/existing-customer regions reject editing, stale revision IDs return `REVISION_CONFLICT`, image fields are accepted only through their warning/decision workflow, and malformed/arbitrary fields return stable errors.
 
 ## Validation and exact preview
 
