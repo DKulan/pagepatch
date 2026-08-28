@@ -186,6 +186,15 @@ test("private image handoff warns, stages, previews, publishes, and restores", a
     const proposalId = proposalQuery.data.id;
     const candidateAssetId = proposalQuery.data.candidate_asset_id;
 
+    await page.reload();
+    await expect(
+      page.getByRole("heading", { name: "Candidate ready for a decision." }),
+    ).toBeVisible();
+    await expect(page.getByTestId("image-proposal-id")).toHaveText(proposalId);
+    await expect(page.getByTestId("author-tool-status")).toContainText(
+      "12 author tools active",
+    );
+
     const analysis = (await callTool(page, "analyze_image_candidate", {
       proposal_id: proposalId,
     })) as {
@@ -225,11 +234,17 @@ test("private image handoff warns, stages, previews, publishes, and restores", a
       decision: "proceed",
     })) as { status: string; staged: boolean };
     expect(proceeded).toMatchObject({ status: "accepted", staged: true });
+    await expect(
+      page.getByRole("heading", { name: "Image staged in the draft." }),
+    ).toBeVisible();
 
     const validation = (await callTool(page, "validate_changeset", {
       changeset_id: sourceChangesetId,
     })) as { status: string };
     expect(validation.status).toBe("ready");
+    await expect(
+      page.getByRole("link", { name: "Review validated draft" }),
+    ).toHaveAttribute("href", `/preview/${sourceChangesetId}`);
     const preview = (await callTool(page, "create_preview", {
       changeset_id: sourceChangesetId,
     })) as { preview_url: string };
@@ -567,6 +582,9 @@ test("cancel keeps an image out of the draft and marks it orphaned", async ({
     decision: "cancel",
   });
   expect(cancelled).toMatchObject({ status: "cancelled" });
+  await expect(
+    page.getByRole("heading", { name: "Image proposal cancelled." }),
+  ).toBeVisible();
   const item = await admin
     .from("changeset_items")
     .select("id")

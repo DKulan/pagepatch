@@ -253,9 +253,38 @@ async function requireOwnedIntent(authorId: string, intentId: string) {
 }
 
 export async function getUploadIntent(authorId: string, intentId: string) {
-  const { intent } = await requireOwnedIntent(authorId, intentId);
-  const slot = await inspectImageSlot(authorId, { region_id: intent.region_id });
-  return { intent, slot: slot.slot };
+  const { admin, intent } = await requireOwnedIntent(authorId, intentId);
+  const [slot, proposalResult, changesetResult] = await Promise.all([
+    inspectImageSlot(authorId, { region_id: intent.region_id }),
+    admin
+      .from("image_proposals")
+      .select("id, status, warnings")
+      .eq("upload_intent_id", intent.id)
+      .eq("owner_id", authorId)
+      .maybeSingle(),
+    admin
+      .from("changesets")
+      .select("id, status")
+      .eq("id", intent.changeset_id)
+      .eq("owner_id", authorId)
+      .maybeSingle(),
+  ]);
+  if (proposalResult.error) {
+    internalFailure("Could not read the image proposal receipt", proposalResult.error);
+  }
+  if (changesetResult.error) {
+    internalFailure("Could not read the image changeset receipt", changesetResult.error);
+  }
+  if (!changesetResult.data) {
+    throw new WebMcpServiceError("NOT_FOUND", "Changeset not found");
+  }
+
+  return {
+    intent,
+    slot: slot.slot,
+    proposal: proposalResult.data,
+    changeset: changesetResult.data,
+  };
 }
 
 export async function authorizeUpload(
@@ -662,6 +691,12 @@ export async function resolveImageProposal(
     .single();
   if (error) throwImageRpcError(error);
   if (!data) internalFailure("Image proposal transaction returned no result", null);
+
+  try {
+    await cleanupOrphanedAssetObjects(authorId);
+  } catch (cleanupError) {
+    console.error("Superseded image cleanup will be retried later", cleanupError);
+  }
 
   return {
     ok: true,

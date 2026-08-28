@@ -61,6 +61,12 @@ export async function publishChangeset(
   if (error) throwDecisionError(error);
   if (!data) internalFailure("Publication transaction returned no result", null);
 
+  try {
+    await cleanupOrphanedAssetObjects(authorId);
+  } catch (cleanupError) {
+    console.error("Superseded image cleanup will be retried later", cleanupError);
+  }
+
   return {
     ok: true,
     changeset_id: changesetId,

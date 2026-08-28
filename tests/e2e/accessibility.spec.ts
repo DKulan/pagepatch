@@ -70,6 +70,7 @@ test("authenticated author, upload, preview, and receipt states pass accessibili
     { auth: { autoRefreshToken: false, persistSession: false } },
   );
   const createdIds: string[] = [];
+  const createdAssetIds: string[] = [];
   const users = await admin.auth.admin.listUsers({ page: 1, perPage: 100 });
   const author = users.data.users.find(
     (user) => user.email === process.env.DEMO_AUTHOR_EMAIL,
@@ -163,7 +164,7 @@ test("authenticated author, upload, preview, and receipt states pass accessibili
 
     const imageRegion = await admin
       .from("content_regions")
-      .select("id")
+      .select("id, current_revision_id")
       .eq("region_key", "home.hero.image")
       .single();
     if (imageRegion.error || !imageRegion.data) throw imageRegion.error;
@@ -193,9 +194,59 @@ test("authenticated author, upload, preview, and receipt states pass accessibili
     await expectNoSeriousAccessibilityViolations(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await expectNoHorizontalOverflow(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    const candidateAssetId = crypto.randomUUID();
+    createdAssetIds.push(candidateAssetId);
+    const candidate = await admin.from("assets").insert({
+      id: candidateAssetId,
+      owner_id: author.id,
+      storage_path: `${author.id}/test/${candidateAssetId}/1600x900.webp`,
+      delivery_path: `/api/assets/${candidateAssetId}`,
+      mime: "image/webp",
+      width: 1600,
+      height: 900,
+      bytes: 100,
+      sha256: "a".repeat(64),
+      renditions: [],
+      lifecycle: "draft",
+    });
+    if (candidate.error) throw candidate.error;
+    const processedIntent = await admin
+      .from("upload_intents")
+      .update({ status: "processed", completed_at: new Date().toISOString() })
+      .eq("id", intentId);
+    if (processedIntent.error) throw processedIntent.error;
+    const proposalId = crypto.randomUUID();
+    const proposal = await admin.from("image_proposals").insert({
+      id: proposalId,
+      upload_intent_id: intentId,
+      owner_id: author.id,
+      changeset_id: uploadChangeset.data.id,
+      region_id: imageRegion.data.id,
+      base_revision_id: imageRegion.data.current_revision_id,
+      candidate_asset_id: candidateAssetId,
+      alt_text: "Accessible upload alternative text",
+      source_metadata: {},
+      transform: {},
+      warnings: [],
+    });
+    if (proposal.error) throw proposal.error;
+
+    await page.reload();
+    await expect(
+      page.getByRole("heading", { name: "Candidate ready for a decision." }),
+    ).toBeVisible();
+    await expect(page.getByTestId("image-proposal-id")).toHaveText(proposalId);
+    await expectNoSeriousAccessibilityViolations(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectNoHorizontalOverflow(page);
   } finally {
     if (createdIds.length > 0) {
       await admin.from("changesets").delete().in("id", createdIds);
+    }
+    if (createdAssetIds.length > 0) {
+      await admin.from("assets").delete().in("id", createdAssetIds);
     }
   }
 });
