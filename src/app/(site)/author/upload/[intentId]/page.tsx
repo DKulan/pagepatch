@@ -48,29 +48,43 @@ export default async function ImageUploadPage(
   );
   const isPending = upload.intent.status === "pending";
   const receiptHeading =
-    upload.proposal?.status === "accepted"
-      ? "Image staged in the draft."
-      : upload.proposal?.status === "cancelled"
-        ? "Image proposal cancelled."
-        : upload.proposal?.status === "pending"
-          ? "Candidate ready for a decision."
-          : upload.intent.status === "failed"
-            ? "Image processing failed."
-            : upload.intent.status === "expired"
-              ? "Upload handoff expired."
-              : "Private image processing is underway.";
+    upload.changeset.status === "rejected"
+      ? "Draft rejected; image not published."
+      : upload.changeset.status === "published" &&
+          upload.proposal?.status === "accepted"
+        ? "Image published with the approved draft."
+        : upload.changeset.status === "published"
+          ? "This candidate was not published."
+          : upload.proposal?.status === "accepted"
+            ? "Image staged in the draft."
+            : upload.proposal?.status === "cancelled"
+              ? "Image proposal cancelled."
+              : upload.proposal?.status === "pending"
+                ? "Candidate ready for a decision."
+                : upload.intent.status === "failed"
+                  ? "Image processing failed."
+                  : upload.intent.status === "expired"
+                    ? "Upload handoff expired."
+                    : "Private image processing is underway.";
   const receiptBody =
-    upload.proposal?.status === "accepted"
-      ? "The normalized candidate is staged but not published. Continue validation in ChatGPT, then review the exact website preview before making any decision."
-      : upload.proposal?.status === "cancelled"
-        ? "The candidate was not staged. Its private renditions are being removed and the live website remains unchanged."
-        : upload.proposal?.status === "pending"
-          ? "Return to ChatGPT with this proposal ID. Ask it to explain the crop, dimensions, format, bytes, and renditions before you explicitly choose proceed or cancel."
-          : upload.intent.status === "failed"
-            ? "PagePatch rejected or could not process this upload. Return to the author workspace and prepare a new handoff if you want to try again."
-            : upload.intent.status === "expired"
-              ? "This short-lived handoff can no longer accept an upload. Return to the author workspace and ask the agent to prepare another one."
-              : "PagePatch has reserved the private upload and is processing it. If this state persists, return to the author workspace and prepare a new handoff.";
+    upload.changeset.status === "rejected"
+      ? "The website rejection is final for this draft. The candidate was not published, its private renditions are being removed, and the live website remains unchanged."
+      : upload.changeset.status === "published" &&
+          upload.proposal?.status === "accepted"
+        ? "This candidate was included in the atomic website publication. The decision receipt remains available in PagePatch history."
+        : upload.changeset.status === "published"
+          ? "Another candidate was selected for this publication. PagePatch cancelled this proposal and removes any superseded private renditions."
+          : upload.proposal?.status === "accepted"
+            ? "The normalized candidate is staged but not published. Continue validation in ChatGPT, then review the exact website preview before making any decision."
+            : upload.proposal?.status === "cancelled"
+              ? "The candidate was not staged. Its private renditions are being removed and the live website remains unchanged."
+              : upload.proposal?.status === "pending"
+                ? "Return to ChatGPT with this proposal ID. Ask it to explain the crop, dimensions, format, bytes, and renditions before you explicitly choose proceed or cancel."
+                : upload.intent.status === "failed"
+                  ? "PagePatch rejected or could not process this upload. Return to the author workspace and prepare a new handoff if you want to try again."
+                  : upload.intent.status === "expired"
+                    ? "This short-lived handoff can no longer accept an upload. Return to the author workspace and ask the agent to prepare another one."
+                    : "PagePatch has reserved the private upload and is processing it. If this state persists, return to the author workspace and prepare a new handoff.";
 
   return (
     <main className="min-h-screen bg-[#07110d] px-6 pt-40 pb-24 text-white sm:px-10 sm:pt-48 lg:px-16">
@@ -101,7 +115,7 @@ export default async function ImageUploadPage(
               aria-label="Private image upload receipt"
               className="max-w-3xl rounded-3xl border border-white/10 bg-white/[0.045] p-6 sm:p-8"
             >
-              <div className="grid gap-4 text-sm sm:grid-cols-2">
+              <div className="grid gap-4 text-sm sm:grid-cols-3">
                 <div className="rounded-2xl border border-white/10 bg-black/15 p-4">
                   <p className="font-mono text-[10px] tracking-[0.16em] text-slate-300 uppercase">
                     Upload status
@@ -116,6 +130,14 @@ export default async function ImageUploadPage(
                   </p>
                   <p className="mt-2 font-medium text-white">
                     {upload.proposal?.status ?? "not created"}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-white/10 bg-black/15 p-4">
+                  <p className="font-mono text-[10px] tracking-[0.16em] text-slate-300 uppercase">
+                    Changeset status
+                  </p>
+                  <p className="mt-2 font-medium text-white">
+                    {upload.changeset.status}
                   </p>
                 </div>
               </div>
@@ -141,6 +163,14 @@ export default async function ImageUploadPage(
                     href={`/preview/${upload.changeset.id}`}
                   >
                     Review validated draft
+                  </Link>
+                ) : upload.changeset.status === "published" ||
+                  upload.changeset.status === "rejected" ? (
+                  <Link
+                    className="rounded-full bg-emerald-300 px-5 py-3 text-sm font-semibold text-[#07110d] transition hover:bg-emerald-200"
+                    href={`/preview/${upload.changeset.id}`}
+                  >
+                    View decision receipt
                   </Link>
                 ) : null}
                 <Link
